@@ -10,6 +10,90 @@ from torch.utils.data import Dataset, DataLoader, Subset
 from typing import Dict, List, Tuple
 
 
+class ToTensor(object):
+    """Convert a ``PIL.Image`` or ``numpy.ndarray`` to tensor.
+    Converts a PIL.Image or numpy.ndarray (H x W x C) in the range
+    [0, 255] to a torch.FloatTensor of shape (C x H x W) in the range [0.0, 1.0].
+    """
+
+    def __init__(self, norm_value=255):
+        self.norm_value = norm_value
+
+    def __call__(self, pic):
+        """
+        Args:
+            pic (PIL.Image or numpy.ndarray): Image to be converted to tensor.
+        Returns:
+            Tensor: Converted image.
+        """
+        if isinstance(pic, np.ndarray):
+            # handle numpy array
+            img = torch.from_numpy(pic.transpose((2, 0, 1)))
+            # backward compatibility
+            return img.float().div(self.norm_value)
+
+        if accimage is not None and isinstance(pic, accimage.Image):
+            nppic = np.zeros(
+                [pic.channels, pic.height, pic.width], dtype=np.float32)
+            pic.copyto(nppic)
+            return torch.from_numpy(nppic)
+
+        # handle PIL Image
+        if pic.mode == 'I':
+            img = torch.from_numpy(np.array(pic, np.int32, copy=False))
+        elif pic.mode == 'I;16':
+            img = torch.from_numpy(np.array(pic, np.int16, copy=False))
+        else:
+            img = torch.ByteTensor(torch.ByteStorage.from_buffer(pic.tobytes()))
+        # PIL image mode: 1, L, P, I, F, RGB, YCbCr, RGBA, CMYK
+        if pic.mode == 'YCbCr':
+            nchannel = 3
+        elif pic.mode == 'I;16':
+            nchannel = 1
+        else:
+            nchannel = len(pic.mode)
+        img = img.view(pic.size[1], pic.size[0], nchannel)
+        # put it from HWC to CHW format
+        # yikes, this transpose takes 80% of the loading time/CPU
+        img = img.transpose(0, 1).transpose(0, 2).contiguous()
+        if isinstance(img, torch.ByteTensor):
+            return img.float().div(self.norm_value)
+        else:
+            return img
+
+    def randomize_parameters(self):
+        pass
+
+class Normalize(object):
+    """Normalize an tensor image with mean and standard deviation.
+    Given mean: (R, G, B) and std: (R, G, B),
+    will normalize each channel of the torch.*Tensor, i.e.
+    channel = (channel - mean) / std
+    Args:
+        mean (sequence): Sequence of means for R, G, B channels respecitvely.
+        std (sequence): Sequence of standard deviations for R, G, B channels
+            respecitvely.
+    """
+
+    def __init__(self, mean, std):
+        self.mean = mean
+        self.std = std
+
+    def __call__(self, tensor):
+        """
+        Args:
+            tensor (Tensor): Tensor image of size (C, H, W) to be normalized.
+        Returns:
+            Tensor: Normalized image.
+        """
+        # TODO: make efficient
+        for t, m, s in zip(tensor, self.mean, self.std):
+            t.sub_(m).div_(s)
+        return tensor
+
+    def randomize_parameters(self):
+        pass
+
 def seperate_NTURGBD_in_argr_tasks():
     # task 0 --> action recognition
     # task 1 --> gesture recognition
@@ -211,7 +295,7 @@ class NTURGBDTasks(Dataset):
             samples.append((video_path, video_label))
         return samples
                     
-    def transform_frame(self, frame: np.ndarray) -> torch.Tensor:
+    def transform_frame_OG_MTL_ARGR(self, frame: np.ndarray) -> torch.Tensor:
         """ Transform a frame
 
         Args:
@@ -275,6 +359,39 @@ class NTURGBDTasks(Dataset):
         frame = torch.tensor(frame, dtype=torch.float32)
         frame = frame.permute(2, 0, 1)
                 
+        return frame
+    
+    def get_mean_std(self, norm_value=255):
+        kinetics_mean = [
+            110.63666788 / norm_value, 103.16065604 / norm_value,
+            96.29023126 / norm_value
+        ]
+        kinetics_std = [
+            38.7568578 / norm_value, 37.88248729 / norm_value,
+            40.02898126 / norm_value
+        ]
+        # norm_method = Normalize([0, 0, 0], [1, 1, 1])
+        return kinetics_mean, kinetics_std
+        
+    def transform_frame(self, frame: np.ndarray) -> torch.Tensor:
+        """ Transform a frame
+
+        Args:
+            frame (np.ndarray): a frame
+
+        Returns:
+            torch.Tensor: the transformed frame
+        """
+        frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+        frame = frame.astype(np.float32)
+
+        convert_to_tensor = ToTensor(norm_value=255)
+        frame = convert_to_tensor(frame)
+
+        mean, std = self.get_mean_std(norm_value=255)
+        norm_method = Normalize(mean, std)
+        frame = norm_method(frame)
+        
         return frame
     
     def get_video_frames(self, video_path: str) -> torch.Tensor:

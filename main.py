@@ -6,7 +6,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torch.utils.data import DataLoader
 #from tqdm import trange
-import torchvision
+# import torchvision
 
 # import torch.multiprocessing as mp
 # from torch.utils.data.distributed import DistributedSampler
@@ -45,6 +45,7 @@ from models.baseline.basic_convlstm import ConvLSTM3DModel
 from models.baseline.basic_resnet import Convolution3D, BasicBlock, Bottleneck, BasicStem, ResNet
 from models.baseline.basic_resnet700 import generate_model
 from models.baseline.pretrained_resnet import PreTrainedResNetVideo, PreTrainedR3D18, PreTrainedR2Plus1D18
+from models.baseline.pretrained_resnet400 import PreTrainedResNetVideo400
 from models.baseline.pretrained_resnet700 import PreTrainedResNetVideo700
 
 #_____________________________________________ MultiTL Models Libraries Load ______________________________________________________________#
@@ -62,12 +63,16 @@ from models.multimodal.multimodal_preresnet700 import PreTrainedResNetVideoMulti
 #_____________________________________________ Multitask Models Libraries Load ______________________________________________________________#
 from models.multitask.learned_weight_sharing.lws_resnet import LearnedSharingResNet, FullSharingResNet
 from models.multitask.learned_weight_sharing.lws_pretrained_resnet import PreTrainedR3D18LWS
+from models.multitask.learned_weight_sharing.lws_pretrained_resnet400 import LWSPretrainedResNet400
 from models.multitask.learned_weight_sharing.lws_convlstm import ConvLSTM3DMultitaskLWS
 from models.multitask.learned_weight_sharing.lws_c3d import C3DLWS
 from models.multitask.learned_weight_sharing.lws_preresnet_multimodal import PreTrainedR3D18LWS_Multimodal
 from models.multitask.hard_parameter_sharing.hard_parameter_sharing import HardParameterSharingMTLModel, HPSResNet, HPSPretrainedResNet, HPSConvLSTM3D, HPSC3D, HPSPretrainedResNetMultimodal
+from models.multitask.hard_parameter_sharing.hps400 import HPSPretrainedResNet400
+from models.multitask.hard_parameter_sharing.hps700 import HPSPretrainedResNet700
 from models.multitask.cross_stitch.cross_stitch_resnet import CrossStitchResNetVideo
 from models.multitask.cross_stitch.cross_stitch_pretrained_resnet import CrossStitchPretrainedResNetVideo
+from models.multitask.cross_stitch.cross_stitch_pretrained_resnet400 import CrossStitchPretrainedResNet400
 from models.multitask.cross_stitch.cross_stitch_convlstm import CrossStitchConvLSTM3DModel
 from models.multitask.cross_stitch.cross_stitch_c3d import CrossStitchC3D
 from models.multitask.cross_stitch.cross_stitch_preresnet_multimodal import CrossStitchPretrainedResNetVideoMultimodal
@@ -102,6 +107,7 @@ from trainers.mtl_trainiter_lws_multimodal import TrainerMTLLWSCustomTVT_Multimo
 parser = ArgumentParser()
 
 parser.add_argument('-bs', '--batch_size', default=8, type=int, help='choose the batch size')
+parser.add_argument('-fpc', '--frames_per_clip', default=32, type=int, help='choose the frames per video clip')
 parser.add_argument('-dts', '--dataset', default="UCF101", type=str, help='choose dataset')
 parser.add_argument('-spl', '--split', default="train_test", type=str, help='choose split of the dataset')
 parser.add_argument('-dvc', '--device', default="3", type=str, help='choose deivice')
@@ -125,12 +131,16 @@ parser.add_argument('-fl', '--frozen_layers', default=3, type=int, help='choose 
 parser.add_argument('-imt', '--in_media_train', default='False', type=str, help='choose if the model is trained in media')
 parser.add_argument('-ptp', '--path_to_pretrained', default="", type=str, help='choose the path to the pretrained model')
 
+parser.add_argument('-fos', '--four_or_seven', default=400, type=int, help='choose the pretrained model Kinetics-400 or Kinetics-700')
+parser.add_argument('-cra', '--choose_resnet_architecture', default='r_one', type=str, help='choose the resnet architecture to train')
+
 parser.add_argument('-ift', '--is_first_train', default='True', type=str, help='choose if the model is trained for the first time')
 parser.add_argument('-pmn', '--pretrained_model_name', default='no_pretrained', type=str, help='choose the pretrained model name')
 
 args = parser.parse_args()
 
 batch_size = args.batch_size
+frames_per_clip = args.frames_per_clip
 dataset_chooser = args.dataset
 split_chooser = args.split
 device_num = args.device
@@ -154,6 +164,8 @@ in_media_train = args.in_media_train
 path_to_pretrained = args.path_to_pretrained
 is_first_train = args.is_first_train
 pretrained_model_name = args.pretrained_model_name
+four_or_seven = args.four_or_seven
+choose_resnet_architecture = args.choose_resnet_architecture
 
 ################################################################################################################################################
 """                                                        Define the device                                                                 """
@@ -229,7 +241,7 @@ if standard_or_multitask_train == "standard" :
             # PRETRAINED_OR_SIMPLE = "simple"
 
             #_________________ Pretrained Training _________________#
-            FRAMES_PER_CLIP = 32
+            #FRAMES_PER_CLIP = 32
             HEIGHT, WIDTH = 112, 112
             PRETRAINED_OR_SIMPLE = "pretrained"
 
@@ -238,14 +250,14 @@ if standard_or_multitask_train == "standard" :
 
             ucf101_trainset, ucf101_validset = ucf101_custom_train_test_load(
                 path_to_dataset=ucf101_path_to_videos,
-                frames_per_clip=FRAMES_PER_CLIP,
+                frames_per_clip=frames_per_clip,
                 height=HEIGHT,
                 width=WIDTH,
                 pretrained_or_simple=PRETRAINED_OR_SIMPLE
             )
             _, ucf101_testset = ucf101_custom_train_test_load(
                 path_to_dataset=ucf101_path_to_videos,
-                frames_per_clip=FRAMES_PER_CLIP,
+                frames_per_clip=frames_per_clip,
                 height=HEIGHT,
                 width=WIDTH,
                 pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -299,7 +311,7 @@ if standard_or_multitask_train == "standard" :
         # PRETRAINED_OR_SIMPLE = "simple"
 
         #_________________ Pretrained Training _________________#
-        FRAMES_PER_CLIP = 32
+        #FRAMES_PER_CLIP = 32
         HEIGHT, WIDTH = 112, 112
         PRETRAINED_OR_SIMPLE = "pretrained"
 
@@ -308,14 +320,14 @@ if standard_or_multitask_train == "standard" :
         
         nturgbd_trainset, nturgbd_validset = nturgbd_train_test_load(
             path_to_dataset=nturgbd_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
         )
         _, nturgbd_testset = nturgbd_train_test_load(
             path_to_dataset=nturgbd_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -364,7 +376,7 @@ if standard_or_multitask_train == "standard" :
         # PRETRAINED_OR_SIMPLE = "simple"
 
         #_________________ Pretrained Training _________________#
-        FRAMES_PER_CLIP = 32
+        #FRAMES_PER_CLIP = 32
         HEIGHT, WIDTH = 112, 112
         PRETRAINED_OR_SIMPLE = "pretrained"
 
@@ -373,7 +385,7 @@ if standard_or_multitask_train == "standard" :
         
         isogd_trainset, isogd_validset, isogd_testset = isogd_custom_train_val_test_split(
             path_to_dataset=isogd_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -423,7 +435,7 @@ if standard_or_multitask_train == "standard" :
         # PRETRAINED_OR_SIMPLE = "simple"
 
         #_________________ Pretrained Training _________________#
-        FRAMES_PER_CLIP = 32
+        #FRAMES_PER_CLIP = 32
         HEIGHT, WIDTH = 112, 112
         PRETRAINED_OR_SIMPLE = "pretrained"
 
@@ -432,7 +444,7 @@ if standard_or_multitask_train == "standard" :
 
         isogd_trainset, isogd_validset, isogd_testset = isogd_custom_train_val_test_split(
             path_to_dataset=isogd_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -481,7 +493,7 @@ if standard_or_multitask_train == "standard" :
         # PRETRAINED_OR_SIMPLE = "simple"
 
         #_________________ Pretrained Training _________________#
-        FRAMES_PER_CLIP = 32
+        #FRAMES_PER_CLIP = 32
         HEIGHT, WIDTH = 112, 112
         PRETRAINED_OR_SIMPLE = "pretrained"
 
@@ -490,7 +502,7 @@ if standard_or_multitask_train == "standard" :
         
         nvgesture_trainset, nvgesture_validset = nvgesture_train_test_load(
             path_to_dataset=nvgesture_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -498,7 +510,7 @@ if standard_or_multitask_train == "standard" :
 
         _, nvgesture_testset = nvgesture_train_test_load(
             path_to_dataset=nvgesture_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -548,7 +560,7 @@ if standard_or_multitask_train == "standard" :
         # PRETRAINED_OR_SIMPLE = "simple"
 
         #_________________ Pretrained Training _________________#
-        FRAMES_PER_CLIP = 32
+        #FRAMES_PER_CLIP = 32
         HEIGHT, WIDTH = 112, 112
         PRETRAINED_OR_SIMPLE = "pretrained"
 
@@ -557,7 +569,7 @@ if standard_or_multitask_train == "standard" :
         
         nvgesture_trainset, nvgesture_validset = nvgesture_train_test_load(
             path_to_dataset=nvgesture_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -565,7 +577,7 @@ if standard_or_multitask_train == "standard" :
 
         _, nvgesture_testset = nvgesture_train_test_load(
             path_to_dataset=nvgesture_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -686,7 +698,7 @@ if standard_or_multitask_train == "standard" :
         # PRETRAINED_OR_SIMPLE = "simple"
 
         #_________________ Pretrained Training _________________#
-        FRAMES_PER_CLIP = 32
+        #FRAMES_PER_CLIP = 32
         HEIGHT, WIDTH = 112, 112
         PRETRAINED_OR_SIMPLE = "pretrained"
 
@@ -701,7 +713,7 @@ if standard_or_multitask_train == "standard" :
             train_test="train", 
             classes_of_task=nturgbd_task_seperation,
             mapped_classes=nturgbd_mapped_classes,
-            frames_per_clip=FRAMES_PER_CLIP, 
+            frames_per_clip=frames_per_clip, 
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE,
@@ -714,7 +726,7 @@ if standard_or_multitask_train == "standard" :
             train_test="test", 
             classes_of_task=nturgbd_task_seperation,
             mapped_classes=nturgbd_mapped_classes,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE,
@@ -727,7 +739,7 @@ if standard_or_multitask_train == "standard" :
             train_test="test", 
             classes_of_task=nturgbd_task_seperation,
             mapped_classes=nturgbd_mapped_classes,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE,
@@ -781,7 +793,7 @@ if standard_or_multitask_train == "standard" :
         # PRETRAINED_OR_SIMPLE = "simple"
 
         #_________________ Pretrained Training _________________#
-        FRAMES_PER_CLIP = 32
+        #FRAMES_PER_CLIP = 32
         HEIGHT, WIDTH = 112, 112
         PRETRAINED_OR_SIMPLE = "pretrained"
 
@@ -792,12 +804,16 @@ if standard_or_multitask_train == "standard" :
         cross_data_trainset, cross_data_valset, cross_data_testset = nturgbd_gr_isogd_rgb_custom_train_val_test_split(
             path_to_ds_nturgbd=nturgbd_path_to_videos,
             path_to_ds_isogd=isogd_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
         )
 
+        print("The CrossData total trainset length is:",len(cross_data_trainset))
+        print("The CrossData total valset length is:",len(cross_data_valset))
+        print("The CrossData total testset length is:",len(cross_data_testset))
+        
         if epochs_or_iterations == "epochs":
             trainloader = DataLoader(cross_data_trainset, batch_size=cross_data_batch_size, shuffle=True)
             valloader = DataLoader(cross_data_valset, batch_size=cross_data_batch_size, shuffle=True)
@@ -844,7 +860,7 @@ if standard_or_multitask_train == "standard" :
         # PRETRAINED_OR_SIMPLE = "simple"
 
         #_________________ Pretrained Training _________________#
-        FRAMES_PER_CLIP = 32
+        #FRAMES_PER_CLIP = 32
         HEIGHT, WIDTH = 112, 112
         PRETRAINED_OR_SIMPLE = "pretrained"
 
@@ -855,11 +871,16 @@ if standard_or_multitask_train == "standard" :
         cross_data_trainset, cross_data_valset, cross_data_testset = nturgbd_gr_nvgesture_rgb_custom_train_val_test_split(
             path_to_ds_nturgbd=nturgbd_path_to_videos,
             path_to_ds_nvgesture=nvgesture_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
         )
+        
+        print("The CrossData total trainset length is:",len(cross_data_trainset))
+        print("The CrossData total valset length is:",len(cross_data_valset))
+        print("The CrossData total testset length is:",len(cross_data_testset))
+        
 
         if epochs_or_iterations == "epochs":
             trainloader = DataLoader(cross_data_trainset, batch_size=cross_data_batch_size, shuffle=True)
@@ -953,7 +974,7 @@ elif standard_or_multitask_train == "multistep_tl" :
             # PRETRAINED_OR_SIMPLE = "simple"
 
             #_________________ Pretrained Training _________________#
-            FRAMES_PER_CLIP = 32
+            #FRAMES_PER_CLIP = 32
             HEIGHT, WIDTH = 112, 112
             PRETRAINED_OR_SIMPLE = "pretrained"
 
@@ -962,14 +983,14 @@ elif standard_or_multitask_train == "multistep_tl" :
 
             ucf101_trainset, ucf101_validset = ucf101_custom_train_test_load(
                 path_to_dataset=ucf101_path_to_videos,
-                frames_per_clip=FRAMES_PER_CLIP,
+                frames_per_clip=frames_per_clip,
                 height=HEIGHT,
                 width=WIDTH,
                 pretrained_or_simple=PRETRAINED_OR_SIMPLE
             )
             _, ucf101_testset = ucf101_custom_train_test_load(
                 path_to_dataset=ucf101_path_to_videos,
-                frames_per_clip=FRAMES_PER_CLIP,
+                frames_per_clip=frames_per_clip,
                 height=HEIGHT,
                 width=WIDTH,
                 pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -1023,7 +1044,7 @@ elif standard_or_multitask_train == "multistep_tl" :
         # PRETRAINED_OR_SIMPLE = "simple"
 
         #_________________ Pretrained Training _________________#
-        FRAMES_PER_CLIP = 32
+        #FRAMES_PER_CLIP = 32
         HEIGHT, WIDTH = 112, 112
         PRETRAINED_OR_SIMPLE = "pretrained"
 
@@ -1032,14 +1053,14 @@ elif standard_or_multitask_train == "multistep_tl" :
         
         nturgbd_trainset, nturgbd_validset = nturgbd_train_test_load(
             path_to_dataset=nturgbd_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
         )
         _, nturgbd_testset = nturgbd_train_test_load(
             path_to_dataset=nturgbd_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -1088,7 +1109,7 @@ elif standard_or_multitask_train == "multistep_tl" :
         # PRETRAINED_OR_SIMPLE = "simple"
 
         #_________________ Pretrained Training _________________#
-        FRAMES_PER_CLIP = 32
+        #FRAMES_PER_CLIP = 32
         HEIGHT, WIDTH = 112, 112
         PRETRAINED_OR_SIMPLE = "pretrained"
 
@@ -1097,7 +1118,7 @@ elif standard_or_multitask_train == "multistep_tl" :
         
         isogd_trainset, isogd_validset, isogd_testset = isogd_custom_train_val_test_split(
             path_to_dataset=isogd_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -1147,7 +1168,7 @@ elif standard_or_multitask_train == "multistep_tl" :
         # PRETRAINED_OR_SIMPLE = "simple"
 
         #_________________ Pretrained Training _________________#
-        FRAMES_PER_CLIP = 32
+        #FRAMES_PER_CLIP = 32
         HEIGHT, WIDTH = 112, 112
         PRETRAINED_OR_SIMPLE = "pretrained"
 
@@ -1156,7 +1177,7 @@ elif standard_or_multitask_train == "multistep_tl" :
 
         isogd_trainset, isogd_validset, isogd_testset = isogd_custom_train_val_test_split(
             path_to_dataset=isogd_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -1205,7 +1226,7 @@ elif standard_or_multitask_train == "multistep_tl" :
         # PRETRAINED_OR_SIMPLE = "simple"
 
         #_________________ Pretrained Training _________________#
-        FRAMES_PER_CLIP = 32
+        #FRAMES_PER_CLIP = 32
         HEIGHT, WIDTH = 112, 112
         PRETRAINED_OR_SIMPLE = "pretrained"
 
@@ -1214,7 +1235,7 @@ elif standard_or_multitask_train == "multistep_tl" :
         
         nvgesture_trainset, nvgesture_validset = nvgesture_train_test_load(
             path_to_dataset=nvgesture_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -1222,7 +1243,7 @@ elif standard_or_multitask_train == "multistep_tl" :
 
         _, nvgesture_testset = nvgesture_train_test_load(
             path_to_dataset=nvgesture_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -1272,7 +1293,7 @@ elif standard_or_multitask_train == "multistep_tl" :
         # PRETRAINED_OR_SIMPLE = "simple"
 
         #_________________ Pretrained Training _________________#
-        FRAMES_PER_CLIP = 32
+        #FRAMES_PER_CLIP = 32
         HEIGHT, WIDTH = 112, 112
         PRETRAINED_OR_SIMPLE = "pretrained"
 
@@ -1281,7 +1302,7 @@ elif standard_or_multitask_train == "multistep_tl" :
         
         nvgesture_trainset, nvgesture_validset = nvgesture_train_test_load(
             path_to_dataset=nvgesture_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -1289,7 +1310,7 @@ elif standard_or_multitask_train == "multistep_tl" :
 
         _, nvgesture_testset = nvgesture_train_test_load(
             path_to_dataset=nvgesture_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -1410,7 +1431,7 @@ elif standard_or_multitask_train == "multistep_tl" :
         # PRETRAINED_OR_SIMPLE = "simple"
 
         #_________________ Pretrained Training _________________#
-        FRAMES_PER_CLIP = 32
+        #FRAMES_PER_CLIP = 32
         HEIGHT, WIDTH = 112, 112
         PRETRAINED_OR_SIMPLE = "pretrained"
 
@@ -1425,7 +1446,7 @@ elif standard_or_multitask_train == "multistep_tl" :
             train_test="train", 
             classes_of_task=nturgbd_task_seperation,
             mapped_classes=nturgbd_mapped_classes,
-            frames_per_clip=FRAMES_PER_CLIP, 
+            frames_per_clip=frames_per_clip, 
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE,
@@ -1438,7 +1459,7 @@ elif standard_or_multitask_train == "multistep_tl" :
             train_test="test", 
             classes_of_task=nturgbd_task_seperation,
             mapped_classes=nturgbd_mapped_classes,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE,
@@ -1451,7 +1472,7 @@ elif standard_or_multitask_train == "multistep_tl" :
             train_test="test", 
             classes_of_task=nturgbd_task_seperation,
             mapped_classes=nturgbd_mapped_classes,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE,
@@ -1505,7 +1526,7 @@ elif standard_or_multitask_train == "multistep_tl" :
         # PRETRAINED_OR_SIMPLE = "simple"
 
         #_________________ Pretrained Training _________________#
-        FRAMES_PER_CLIP = 32
+        #FRAMES_PER_CLIP = 32
         HEIGHT, WIDTH = 112, 112
         PRETRAINED_OR_SIMPLE = "pretrained"
 
@@ -1516,7 +1537,7 @@ elif standard_or_multitask_train == "multistep_tl" :
         cross_data_trainset, cross_data_valset, cross_data_testset = nturgbd_gr_isogd_rgb_custom_train_val_test_split(
             path_to_ds_nturgbd=nturgbd_path_to_videos,
             path_to_ds_isogd=isogd_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -1568,7 +1589,7 @@ elif standard_or_multitask_train == "multistep_tl" :
         # PRETRAINED_OR_SIMPLE = "simple"
 
         #_________________ Pretrained Training _________________#
-        FRAMES_PER_CLIP = 32
+        #FRAMES_PER_CLIP = 32
         HEIGHT, WIDTH = 112, 112
         PRETRAINED_OR_SIMPLE = "pretrained"
 
@@ -1579,7 +1600,7 @@ elif standard_or_multitask_train == "multistep_tl" :
         cross_data_trainset, cross_data_valset, cross_data_testset = nturgbd_gr_nvgesture_rgb_custom_train_val_test_split(
             path_to_ds_nturgbd=nturgbd_path_to_videos,
             path_to_ds_nvgesture=nvgesture_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -1637,9 +1658,9 @@ elif standard_or_multitask_train == "multitask" :
         if split_chooser == "train_test":
             
             ucf101_batch_size = batch_size
-            FRAMES_PER_CLIP = 32
+            #FRAMES_PER_CLIP = 32
             HEIGHT, WIDTH = 196, 196
-            SAMPLE_INPUT_SIZE = (ucf101_batch_size, 3, FRAMES_PER_CLIP, HEIGHT, WIDTH)
+            SAMPLE_INPUT_SIZE = (ucf101_batch_size, 3, frames_per_clip, HEIGHT, WIDTH)
 
             ucf101_task_seperation, ucf101_task_outputs, ucf101_mapped_classes = seperate_UCF101_in_tasks_paper()
 
@@ -1652,7 +1673,7 @@ elif standard_or_multitask_train == "multitask" :
                 train_test="train", 
                 classes_of_task=ucf101_task_seperation,
                 mapped_classes=ucf101_mapped_classes,
-                frames_per_clip=FRAMES_PER_CLIP,
+                frames_per_clip=frames_per_clip,
                 map_class=True
             )
             
@@ -1662,7 +1683,7 @@ elif standard_or_multitask_train == "multitask" :
                 train_test="test", 
                 classes_of_task=ucf101_task_seperation,
                 mapped_classes=ucf101_mapped_classes,
-                frames_per_clip=FRAMES_PER_CLIP,
+                frames_per_clip=frames_per_clip,
                 map_class=True
             )
             
@@ -1704,11 +1725,11 @@ elif standard_or_multitask_train == "multitask" :
             # PRETRAINED_OR_SIMPLE = "simple"
 
             #_________________ Pretrained Training _________________#
-            FRAMES_PER_CLIP = 32
+            #FRAMES_PER_CLIP = 32
             HEIGHT, WIDTH = 112, 112
             PRETRAINED_OR_SIMPLE = "pretrained"
 
-            SAMPLE_INPUT_SIZE = (ucf101_batch_size, 3, FRAMES_PER_CLIP, HEIGHT, WIDTH)
+            SAMPLE_INPUT_SIZE = (ucf101_batch_size, 3, frames_per_clip, HEIGHT, WIDTH)
 
             ucf101_task_seperation, ucf101_task_outputs, ucf101_mapped_classes = seperate_UCF101_in_tasks_paper()
 
@@ -1721,7 +1742,7 @@ elif standard_or_multitask_train == "multitask" :
                 train_test="train", 
                 classes_of_task=ucf101_task_seperation,
                 mapped_classes=ucf101_mapped_classes,
-                frames_per_clip=FRAMES_PER_CLIP,
+                frames_per_clip=frames_per_clip,
                 map_class=True
             )
             
@@ -1731,7 +1752,7 @@ elif standard_or_multitask_train == "multitask" :
                 train_test="test", 
                 classes_of_task=ucf101_task_seperation,
                 mapped_classes=ucf101_mapped_classes,
-                frames_per_clip=FRAMES_PER_CLIP,
+                frames_per_clip=frames_per_clip,
                 map_class=True
             )
             
@@ -1741,7 +1762,7 @@ elif standard_or_multitask_train == "multitask" :
                 train_test="test", 
                 classes_of_task=ucf101_task_seperation,
                 mapped_classes=ucf101_mapped_classes,
-                frames_per_clip=FRAMES_PER_CLIP,
+                frames_per_clip=frames_per_clip,
                 map_class=True
             )
             
@@ -1805,7 +1826,7 @@ elif standard_or_multitask_train == "multitask" :
         # PRETRAINED_OR_SIMPLE = "simple"
 
         #_________________ Pretrained Training _________________#
-        FRAMES_PER_CLIP = 32
+        #FRAMES_PER_CLIP = 32
         HEIGHT, WIDTH = 112, 112
         PRETRAINED_OR_SIMPLE = "pretrained"
 
@@ -1820,7 +1841,7 @@ elif standard_or_multitask_train == "multitask" :
             train_test="train", 
             classes_of_task=nturgbd_task_seperation,
             mapped_classes=nturgbd_mapped_classes,
-            frames_per_clip=FRAMES_PER_CLIP, 
+            frames_per_clip=frames_per_clip, 
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE,
@@ -1833,7 +1854,7 @@ elif standard_or_multitask_train == "multitask" :
             train_test="test", 
             classes_of_task=nturgbd_task_seperation,
             mapped_classes=nturgbd_mapped_classes,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE,
@@ -1846,7 +1867,7 @@ elif standard_or_multitask_train == "multitask" :
             train_test="test", 
             classes_of_task=nturgbd_task_seperation,
             mapped_classes=nturgbd_mapped_classes,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE,
@@ -1903,9 +1924,9 @@ elif standard_or_multitask_train == "multitask" :
     #---------------------------------------------------------- IsoGD RGB Data --------------------------------------------------------------------#
     elif dataset_chooser == "IsoGD_rgb" :
         isogd_batch_size = batch_size
-        FRAMES_PER_CLIP = 32
+        # FRAMES_PER_CLIP = 32
         HEIGHT, WIDTH = 196, 196
-        SAMPLE_INPUT_SIZE = (isogd_batch_size, 3, FRAMES_PER_CLIP, HEIGHT, WIDTH)
+        SAMPLE_INPUT_SIZE = (isogd_batch_size, 3, frames_per_clip, HEIGHT, WIDTH)
 
         isogd_path_to_videos = "/gpu-data/IsoGD_sort_rgbd/rgb/" 
 
@@ -1917,7 +1938,7 @@ elif standard_or_multitask_train == "multitask" :
             train_test="train", 
             classes_of_task=isogd_task_seperation,
             mapped_classes=isogd_mapped_classes,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             map_class=True
         )
         
@@ -1927,7 +1948,7 @@ elif standard_or_multitask_train == "multitask" :
             train_test="valid", 
             classes_of_task=isogd_task_seperation,
             mapped_classes=isogd_mapped_classes,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             map_class=True
         )
         
@@ -1937,7 +1958,7 @@ elif standard_or_multitask_train == "multitask" :
             train_test="test", 
             classes_of_task=isogd_task_seperation,
             mapped_classes=isogd_mapped_classes,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             map_class=True
         )
         
@@ -1992,9 +2013,9 @@ elif standard_or_multitask_train == "multitask" :
     #---------------------------------------------------------- IsoGD Depth Data --------------------------------------------------------------------#
     elif dataset_chooser == "IsoGD_depth" :
         isogd_batch_size = batch_size
-        FRAMES_PER_CLIP = 32 
+        #FRAMES_PER_CLIP = 32 
         HEIGHT, WIDTH = 196, 196
-        SAMPLE_INPUT_SIZE = (isogd_batch_size, 3, FRAMES_PER_CLIP, HEIGHT, WIDTH)
+        SAMPLE_INPUT_SIZE = (isogd_batch_size, 3, frames_per_clip, HEIGHT, WIDTH)
 
         isogd_path_to_videos = "/gpu-data/IsoGD_sort_rgbd/depth/" 
 
@@ -2006,7 +2027,7 @@ elif standard_or_multitask_train == "multitask" :
             train_test="train", 
             classes_of_task=isogd_task_seperation,
             mapped_classes=isogd_mapped_classes,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             map_class=True
         )
         
@@ -2016,7 +2037,7 @@ elif standard_or_multitask_train == "multitask" :
             train_test="valid", 
             classes_of_task=isogd_task_seperation,
             mapped_classes=isogd_mapped_classes,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             map_class=True
         )
         
@@ -2026,7 +2047,7 @@ elif standard_or_multitask_train == "multitask" :
             train_test="test", 
             classes_of_task=isogd_task_seperation,
             mapped_classes=isogd_mapped_classes,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             map_class=True
         )
         
@@ -2087,11 +2108,11 @@ elif standard_or_multitask_train == "multitask" :
         # PRETRAINED_OR_SIMPLE = "simple"
 
         #_________________ Pretrained Training _________________#
-        FRAMES_PER_CLIP = 32
+        #FRAMES_PER_CLIP = 32
         HEIGHT, WIDTH = 112, 112
         PRETRAINED_OR_SIMPLE = "pretrained"
         
-        SAMPLE_INPUT_SIZE = (cross_data_batch_size, 3, FRAMES_PER_CLIP, HEIGHT, WIDTH)
+        SAMPLE_INPUT_SIZE = (cross_data_batch_size, 3, frames_per_clip, HEIGHT, WIDTH)
 
         #__________________________________________________ Loading the UCF101 dataset _______________________________________________________#
         
@@ -2100,14 +2121,14 @@ elif standard_or_multitask_train == "multitask" :
             
         ucf101_trainset, ucf101_validset = ucf101_custom_train_test_load(
             path_to_dataset=ucf101_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
         )
         _, ucf101_testset = ucf101_custom_train_test_load(
             path_to_dataset=ucf101_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -2124,7 +2145,7 @@ elif standard_or_multitask_train == "multitask" :
         
         isogd_trainset, isogd_validset, isogd_testset = isogd_custom_train_val_test_split(
             path_to_dataset=isogd_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -2201,11 +2222,11 @@ elif standard_or_multitask_train == "multitask" :
         # PRETRAINED_OR_SIMPLE = "simple"
 
         #_________________ Pretrained Training _________________#
-        FRAMES_PER_CLIP = 32
+        #FRAMES_PER_CLIP = 32
         HEIGHT, WIDTH = 112, 112
         PRETRAINED_OR_SIMPLE = "pretrained"
 
-        SAMPLE_INPUT_SIZE = (cross_data_batch_size, 3, FRAMES_PER_CLIP, HEIGHT, WIDTH)
+        SAMPLE_INPUT_SIZE = (cross_data_batch_size, 3, frames_per_clip, HEIGHT, WIDTH)
 
         #__________________________________________________ Loading the NTU-RGB+D 120 dataset _______________________________________________________#
         
@@ -2213,14 +2234,14 @@ elif standard_or_multitask_train == "multitask" :
         
         nturgbd_trainset, nturgbd_validset = nturgbd_train_test_load(
             path_to_dataset=nturgbd_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
         )
         _, nturgbd_testset = nturgbd_train_test_load(
             path_to_dataset=nturgbd_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -2237,7 +2258,7 @@ elif standard_or_multitask_train == "multitask" :
         
         isogd_trainset, isogd_validset, isogd_testset = isogd_custom_train_val_test_split(
             path_to_dataset=isogd_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -2314,11 +2335,11 @@ elif standard_or_multitask_train == "multitask" :
         # PRETRAINED_OR_SIMPLE = "simple"
 
         #_________________ Pretrained Training _________________#
-        FRAMES_PER_CLIP = 32
+        #|FRAMES_PER_CLIP = 32
         HEIGHT, WIDTH = 112, 112
         PRETRAINED_OR_SIMPLE = "pretrained"
 
-        SAMPLE_INPUT_SIZE = (cross_data_batch_size, 3, FRAMES_PER_CLIP, HEIGHT, WIDTH)
+        SAMPLE_INPUT_SIZE = (cross_data_batch_size, 3, frames_per_clip, HEIGHT, WIDTH)
 
         #__________________________________________________ Loading the NTU-RGB+D 120 dataset _______________________________________________________#
         
@@ -2334,7 +2355,7 @@ elif standard_or_multitask_train == "multitask" :
             train_test="train", 
             classes_of_task=nturgbd_task_seperation,
             mapped_classes=nturgbd_mapped_classes,
-            frames_per_clip=FRAMES_PER_CLIP, 
+            frames_per_clip=frames_per_clip, 
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE,
@@ -2347,7 +2368,7 @@ elif standard_or_multitask_train == "multitask" :
             train_test="test", 
             classes_of_task=nturgbd_task_seperation,
             mapped_classes=nturgbd_mapped_classes,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE,
@@ -2360,7 +2381,7 @@ elif standard_or_multitask_train == "multitask" :
             train_test="test", 
             classes_of_task=nturgbd_task_seperation,
             mapped_classes=nturgbd_mapped_classes,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE,
@@ -2406,7 +2427,7 @@ elif standard_or_multitask_train == "multitask" :
         isogd_trainset_aug, isogd_validset_aug, isogd_testset_aug = nturgbd_gr_isogd_rgb_custom_train_val_test_split(
             path_to_ds_nturgbd=nturgbd_path_to_videos,
             path_to_ds_isogd=isogd_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -2473,10 +2494,10 @@ elif standard_or_multitask_train == "multitask" :
     #---------------------------------------------------------- IsoGD RGB - IsoGD Depth --------------------------------------------------------------------#
     elif dataset_chooser == "IsoGD_rgb_IsoGD_depth":
         cross_data_batch_size = batch_size
-        FRAMES_PER_CLIP = 32
+        #FRAMES_PER_CLIP = 32
         HEIGHT, WIDTH = 196, 196
         PRETRAINED_OR_SIMPLE = "pretrained"
-        SAMPLE_INPUT_SIZE = (cross_data_batch_size, 3, FRAMES_PER_CLIP, HEIGHT, WIDTH)
+        SAMPLE_INPUT_SIZE = (cross_data_batch_size, 3, frames_per_clip, HEIGHT, WIDTH)
 
         if "multimodal_mtl" in training_multitask_method:
             # item = [(rgb_video, depth_video), label]
@@ -2496,7 +2517,7 @@ elif standard_or_multitask_train == "multitask" :
 
             isogd_trainset_rgb, isogd_validset_rgb, isogd_testset_rgb = isogd_custom_train_val_test_split(
                 path_to_dataset=isogd_path_to_videos_rgb,
-                frames_per_clip=FRAMES_PER_CLIP,
+                frames_per_clip=frames_per_clip,
                 height=HEIGHT,
                 width=WIDTH,
                 pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -2514,7 +2535,7 @@ elif standard_or_multitask_train == "multitask" :
 
             isogd_trainset_depth, isogd_validset_depth, isogd_testset_depth = isogd_custom_train_val_test_split(
                 path_to_dataset=isogd_path_to_videos_depth,
-                frames_per_clip=FRAMES_PER_CLIP,
+                frames_per_clip=frames_per_clip,
                 height=HEIGHT,
                 width=WIDTH,
                 pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -2594,11 +2615,11 @@ elif standard_or_multitask_train == "multitask" :
         # PRETRAINED_OR_SIMPLE = "simple"
 
         #_________________ Pretrained Training _________________#
-        FRAMES_PER_CLIP = 32
+        #FRAMES_PER_CLIP = 32
         HEIGHT, WIDTH = 112, 112
         PRETRAINED_OR_SIMPLE = "pretrained"
         
-        SAMPLE_INPUT_SIZE = (cross_data_batch_size, 3, FRAMES_PER_CLIP, HEIGHT, WIDTH)
+        SAMPLE_INPUT_SIZE = (cross_data_batch_size, 3, frames_per_clip, HEIGHT, WIDTH)
 
         #__________________________________________________ Loading the UCF101 dataset _______________________________________________________#
         
@@ -2607,14 +2628,14 @@ elif standard_or_multitask_train == "multitask" :
             
         ucf101_trainset, ucf101_validset = ucf101_custom_train_test_load(
             path_to_dataset=ucf101_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
         )
         _, ucf101_testset = ucf101_custom_train_test_load(
             path_to_dataset=ucf101_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -2631,7 +2652,7 @@ elif standard_or_multitask_train == "multitask" :
         
         nvgesture_trainset, nvgesture_validset = nvgesture_train_test_load(
             path_to_dataset=nvgesture_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -2639,7 +2660,7 @@ elif standard_or_multitask_train == "multitask" :
 
         _, nvgesture_testset = nvgesture_train_test_load(
             path_to_dataset=nvgesture_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -2716,11 +2737,11 @@ elif standard_or_multitask_train == "multitask" :
         # PRETRAINED_OR_SIMPLE = "simple"
 
         #_________________ Pretrained Training _________________#
-        FRAMES_PER_CLIP = 32
+        #FRAMES_PER_CLIP = 32
         HEIGHT, WIDTH = 112, 112
         PRETRAINED_OR_SIMPLE = "pretrained"
 
-        SAMPLE_INPUT_SIZE = (cross_data_batch_size, 3, FRAMES_PER_CLIP, HEIGHT, WIDTH)
+        SAMPLE_INPUT_SIZE = (cross_data_batch_size, 3, frames_per_clip, HEIGHT, WIDTH)
 
         #__________________________________________________ Loading the NTU-RGB+D 120 dataset _______________________________________________________#
         
@@ -2728,14 +2749,14 @@ elif standard_or_multitask_train == "multitask" :
         
         nturgbd_trainset, nturgbd_validset = nturgbd_train_test_load(
             path_to_dataset=nturgbd_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
         )
         _, nturgbd_testset = nturgbd_train_test_load(
             path_to_dataset=nturgbd_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -2752,7 +2773,7 @@ elif standard_or_multitask_train == "multitask" :
         
         nvgesture_trainset, nvgesture_validset = nvgesture_train_test_load(
             path_to_dataset=nvgesture_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -2760,7 +2781,7 @@ elif standard_or_multitask_train == "multitask" :
 
         _, nvgesture_testset = nvgesture_train_test_load(
             path_to_dataset=nvgesture_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -2837,11 +2858,11 @@ elif standard_or_multitask_train == "multitask" :
         # PRETRAINED_OR_SIMPLE = "simple"
 
         #_________________ Pretrained Training _________________#
-        FRAMES_PER_CLIP = 32
+        #FRAMES_PER_CLIP = 32
         HEIGHT, WIDTH = 112, 112
         PRETRAINED_OR_SIMPLE = "pretrained"
 
-        SAMPLE_INPUT_SIZE = (cross_data_batch_size, 3, FRAMES_PER_CLIP, HEIGHT, WIDTH)
+        SAMPLE_INPUT_SIZE = (cross_data_batch_size, 3, frames_per_clip, HEIGHT, WIDTH)
 
         #__________________________________________________ Loading the NTU-RGB+D 120 dataset _______________________________________________________#
         
@@ -2857,7 +2878,7 @@ elif standard_or_multitask_train == "multitask" :
             train_test="train", 
             classes_of_task=nturgbd_task_seperation,
             mapped_classes=nturgbd_mapped_classes,
-            frames_per_clip=FRAMES_PER_CLIP, 
+            frames_per_clip=frames_per_clip, 
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE,
@@ -2870,7 +2891,7 @@ elif standard_or_multitask_train == "multitask" :
             train_test="test", 
             classes_of_task=nturgbd_task_seperation,
             mapped_classes=nturgbd_mapped_classes,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE,
@@ -2883,7 +2904,7 @@ elif standard_or_multitask_train == "multitask" :
             train_test="test", 
             classes_of_task=nturgbd_task_seperation,
             mapped_classes=nturgbd_mapped_classes,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE,
@@ -2929,7 +2950,7 @@ elif standard_or_multitask_train == "multitask" :
         nvgesture_trainset_aug, nvgesture_validset_aug, nvgesture_testset_aug = nturgbd_gr_nvgesture_rgb_custom_train_val_test_split(
             path_to_ds_nturgbd=nturgbd_path_to_videos,
             path_to_ds_nvgesture=nvgesture_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -2996,10 +3017,10 @@ elif standard_or_multitask_train == "multitask" :
     #---------------------------------------------------------- NVGesture RGB - NVGesture Depth --------------------------------------------------------------------#
     elif dataset_chooser == "NVGesture_rgb_NVGesture_depth":
         cross_data_batch_size = batch_size
-        FRAMES_PER_CLIP = 32
+        #FRAMES_PER_CLIP = 32
         HEIGHT, WIDTH = 196, 196
         PRETRAINED_OR_SIMPLE = "pretrained"
-        SAMPLE_INPUT_SIZE = (cross_data_batch_size, 3, FRAMES_PER_CLIP, HEIGHT, WIDTH)
+        SAMPLE_INPUT_SIZE = (cross_data_batch_size, 3, frames_per_clip, HEIGHT, WIDTH)
 
         if "multimodal_mtl" in training_multitask_method:
             nvgesture_path_to_videos_rgbd = "/gpu-data/NVGesture_ttpre/"
@@ -3018,7 +3039,7 @@ elif standard_or_multitask_train == "multitask" :
 
             nvgesture_trainset_rgb, nvgesture_validset_rgb = nvgesture_train_test_load(
                 path_to_dataset=nvgesture_path_to_videos_rgb,
-                frames_per_clip=FRAMES_PER_CLIP,
+                frames_per_clip=frames_per_clip,
                 height=HEIGHT,
                 width=WIDTH,
                 pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -3026,7 +3047,7 @@ elif standard_or_multitask_train == "multitask" :
 
             _, nvgesture_testset_rgb = nvgesture_train_test_load(
                 path_to_dataset=nvgesture_path_to_videos_rgb,
-                frames_per_clip=FRAMES_PER_CLIP,
+                frames_per_clip=frames_per_clip,
                 height=HEIGHT,
                 width=WIDTH,
                 pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -3044,7 +3065,7 @@ elif standard_or_multitask_train == "multitask" :
 
             nvgesture_trainset_depth, nvgesture_validset_depth = nvgesture_train_test_load(
                 path_to_dataset=nvgesture_path_to_videos_depth,
-                frames_per_clip=FRAMES_PER_CLIP,
+                frames_per_clip=frames_per_clip,
                 height=HEIGHT,
                 width=WIDTH,
                 pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -3052,7 +3073,7 @@ elif standard_or_multitask_train == "multitask" :
 
             _, nvgesture_testset_depth = nvgesture_train_test_load(
                 path_to_dataset=nvgesture_path_to_videos_depth,
-                frames_per_clip=FRAMES_PER_CLIP,
+                frames_per_clip=frames_per_clip,
                 height=HEIGHT,
                 width=WIDTH,
                 pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -3132,11 +3153,11 @@ elif standard_or_multitask_train == "multitask" :
         # PRETRAINED_OR_SIMPLE = "simple"
 
         #_________________ Pretrained Training _________________#
-        FRAMES_PER_CLIP = 32
+        #FRAMES_PER_CLIP = 32
         HEIGHT, WIDTH = 112, 112
         PRETRAINED_OR_SIMPLE = "pretrained"
         
-        SAMPLE_INPUT_SIZE = (cross_data_batch_size, 3, FRAMES_PER_CLIP, HEIGHT, WIDTH)
+        SAMPLE_INPUT_SIZE = (cross_data_batch_size, 3, frames_per_clip, HEIGHT, WIDTH)
 
         #__________________________________________________ Loading the UCF101 dataset _______________________________________________________#
         
@@ -3144,14 +3165,14 @@ elif standard_or_multitask_train == "multitask" :
             
         ucf101_trainset, ucf101_validset = ucf101_custom_train_test_load(
             path_to_dataset=ucf101_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
         )
         _, ucf101_testset = ucf101_custom_train_test_load(
             path_to_dataset=ucf101_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -3163,14 +3184,14 @@ elif standard_or_multitask_train == "multitask" :
         
         nturgbd_trainset, nturgbd_validset = nturgbd_train_test_load(
             path_to_dataset=nturgbd_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
         )
         _, nturgbd_testset = nturgbd_train_test_load(
             path_to_dataset=nturgbd_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -3181,7 +3202,7 @@ elif standard_or_multitask_train == "multitask" :
         
         isogd_trainset, isogd_validset, isogd_testset = isogd_custom_train_val_test_split(
             path_to_dataset=isogd_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -3192,7 +3213,7 @@ elif standard_or_multitask_train == "multitask" :
         
         nvgesture_trainset, nvgesture_validset = nvgesture_train_test_load(
             path_to_dataset=nvgesture_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -3200,7 +3221,7 @@ elif standard_or_multitask_train == "multitask" :
 
         _, nvgesture_testset = nvgesture_train_test_load(
             path_to_dataset=nvgesture_path_to_videos,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -3280,11 +3301,11 @@ elif standard_or_multitask_train == "multimodal":
         # PRETRAINED_OR_SIMPLE = "simple"
 
         #_________________ Pretrained Training _________________#
-        FRAMES_PER_CLIP = 32
+        #FRAMES_PER_CLIP = 32
         HEIGHT, WIDTH = 112, 112
         PRETRAINED_OR_SIMPLE = "pretrained"
         
-        SAMPLE_INPUT_SIZE = (cross_data_batch_size, 3, FRAMES_PER_CLIP, HEIGHT, WIDTH)
+        SAMPLE_INPUT_SIZE = (cross_data_batch_size, 3, frames_per_clip, HEIGHT, WIDTH)
         #_______________________________________________ Loading the IsoGD dataset RGB _______________________________________________________#
         
         #isogd_path_to_videos = "/gpu-data/IsoGD_sort_rgbd/rgb/"        # sorted
@@ -3292,7 +3313,7 @@ elif standard_or_multitask_train == "multimodal":
         
         isogd_trainset_rgb, isogd_validset_rgb, isogd_testset_rgb = isogd_custom_train_val_test_split(
             path_to_dataset=isogd_path_to_videos_rgb,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -3310,7 +3331,7 @@ elif standard_or_multitask_train == "multimodal":
         
         isogd_trainset_depth, isogd_validset_depth, isogd_testset_depth = isogd_custom_train_val_test_split(
             path_to_dataset=isogd_path_to_videos_depth,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -3358,11 +3379,11 @@ elif standard_or_multitask_train == "multimodal":
         # PRETRAINED_OR_SIMPLE = "simple"
 
         #_________________ Pretrained Training _________________#
-        FRAMES_PER_CLIP = 32
+        #FRAMES_PER_CLIP = 32
         HEIGHT, WIDTH = 112, 112
         PRETRAINED_OR_SIMPLE = "pretrained"
         
-        SAMPLE_INPUT_SIZE = (cross_data_batch_size, 3, FRAMES_PER_CLIP, HEIGHT, WIDTH)
+        SAMPLE_INPUT_SIZE = (cross_data_batch_size, 3, frames_per_clip, HEIGHT, WIDTH)
         
         if epochs_or_iterations == "epochs":
             print("under construction")
@@ -3398,11 +3419,11 @@ elif standard_or_multitask_train == "multimodal_multitask" :
         # PRETRAINED_OR_SIMPLE = "simple"
 
         #_________________ Pretrained Training _________________#
-        FRAMES_PER_CLIP = 32
+        #FRAMES_PER_CLIP = 32
         HEIGHT, WIDTH = 112, 112
         PRETRAINED_OR_SIMPLE = "pretrained"
         
-        SAMPLE_INPUT_SIZE = (cross_data_batch_size, 3, FRAMES_PER_CLIP, HEIGHT, WIDTH)
+        SAMPLE_INPUT_SIZE = (cross_data_batch_size, 3, frames_per_clip, HEIGHT, WIDTH)
         #_______________________________________________ Loading the IsoGD dataset RGB _______________________________________________________#
         
         #isogd_path_to_videos = "/gpu-data/IsoGD_sort_rgbd/rgb/"        # sorted
@@ -3410,7 +3431,7 @@ elif standard_or_multitask_train == "multimodal_multitask" :
         
         isogd_trainset_rgb, isogd_validset_rgb, isogd_testset_rgb = isogd_custom_train_val_test_split(
             path_to_dataset=isogd_path_to_videos_rgb,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -3428,7 +3449,7 @@ elif standard_or_multitask_train == "multimodal_multitask" :
         
         isogd_trainset_depth, isogd_validset_depth, isogd_testset_depth = isogd_custom_train_val_test_split(
             path_to_dataset=isogd_path_to_videos_depth,
-            frames_per_clip=FRAMES_PER_CLIP,
+            frames_per_clip=frames_per_clip,
             height=HEIGHT,
             width=WIDTH,
             pretrained_or_simple=PRETRAINED_OR_SIMPLE
@@ -3478,11 +3499,11 @@ elif standard_or_multitask_train == "multimodal_multitask" :
         # PRETRAINED_OR_SIMPLE = "simple"
 
         #_________________ Pretrained Training _________________#
-        FRAMES_PER_CLIP = 32
+        #FRAMES_PER_CLIP = 32
         HEIGHT, WIDTH = 112, 112
         PRETRAINED_OR_SIMPLE = "pretrained"
         
-        SAMPLE_INPUT_SIZE = (cross_data_batch_size, 3, FRAMES_PER_CLIP, HEIGHT, WIDTH)
+        SAMPLE_INPUT_SIZE = (cross_data_batch_size, 3, frames_per_clip, HEIGHT, WIDTH)
 
         if epochs_or_iterations == "epochs":
             print("under construction")
@@ -3593,7 +3614,7 @@ if standard_or_multitask_model == "standard" :
             sys.exit()
     elif "pretrained" in pretrained_or_simple_model:
         if "resnet" in model_name:
-            if model_name == "resnet_18":
+            if choose_resnet_architecture == 'r_one':
                 ucf_pretrained_model_path = "/gpu-data/UCF101/pretrained_models/resnet_18_model_0716.pth"
                 baseline_model = PreTrainedResNetVideo(
                     num_classes=num_classes,
@@ -3603,62 +3624,36 @@ if standard_or_multitask_model == "standard" :
                     num_freeze_layers=frozen_layers
                 )
                 print("The total trainable parameters of the pretrained ResNet are: " + str(count_parameters(baseline_model)))
-                # keys = []
-                # for name, value in baseline_model.named_parameters():
-                #     keys.append(name)
-                # print(keys)
-                # print(100*'=')
-                # layers_to_check = [
-                #     'model.stem.', 'model.layer1.', 'model.layer2.', 'model.layer3.', 'model.layer4.'
-                # ]
-                # trainable_true = []
-                # trainable_false = []
-                # for layer_name in layers_to_check[:4]:
-                #     for name, value in baseline_model.named_parameters():
-                #         if layer_name in name:
-                #             if value.requires_grad == True:
-                #                 trainable_true.append(name)
-                #             else:
-                #                 trainable_false.append(name)
-                # print('true \n',trainable_true)
-                # print(100*'=')
-                # print('false \n',trainable_false)
-                # sys.exit()
+            elif choose_resnet_architecture == 'r_two':
+                if four_or_seven == 400:
+                    model_depth = int(model_name.split("_")[1])
+                    pretrained_model_path = "/gpu-data/pretrained_models/resnet-" + str(model_depth) + "-kinetics.pth"
+                    baseline_model = PreTrainedResNetVideo400(
+                        num_classes=num_classes, 
+                        model_depth=model_depth,
+                        pretrained_model_path=pretrained_model_path,
+                        num_freeze_layers=frozen_layers,
+                        device=device
+                    )
+                    print("The total trainable parameters of the simple ResNet with depth " + str(model_depth) + " are: " + str(count_parameters(baseline_model)))
+                elif four_or_seven == 700:
+                    model_depth = int(model_name.split("_")[1])
+                    pretrained_model_path = "/gpu-data/pretrained_models/resnet-" + str(model_depth) + "-kinetics.pth"
+                    baseline_model = PreTrainedResNetVideo700(
+                        num_classes=num_classes, 
+                        model_depth=model_depth,
+                        pretrained_model_path=pretrained_model_path,
+                        num_freeze_layers=frozen_layers,
+                        device=device
+                    )
+                    print("The total trainable parameters of the simple ResNet with depth " + str(model_depth) + " are: " + str(count_parameters(baseline_model)))
+                    
+                else:
+                    print("Wrong input for 'four_or_seven'. Options are 400 or 700")
+
             else:
-                model_depth = int(model_name.split("_")[1])
-                pretrained_model_path = "/gpu-data/pretrained_models/resnet-34-kinetics.pth"
-                baseline_model = PreTrainedResNetVideo700(
-                    num_classes=num_classes, 
-                    model_depth=model_depth,
-                    pretrained_model_path=pretrained_model_path,
-                    num_freeze_layers=frozen_layers,
-                    device=device
-                )
-                print("The total trainable parameters of the simple ResNet with depth " + str(model_depth) + " are: " + str(count_parameters(baseline_model)))
-                # keys = []
-                # for name, value in baseline_model.named_parameters():
-                #     keys.append(name)
-                # print(keys)
-                # print(100*'=')
-                # # layers_to_check = [
-                # #     'conv1.', 'bn1.', 'relu.', 'maxpool.','layer1.', 'layer2.', 'layer3.', 'layer4.'
-                # # ]
-                # layers_to_check = [
-                #     'stem.', 'layer1.', 'layer2.', 'layer3.', 'layer4.'
-                # ]
-                # trainable_true = []
-                # trainable_false = []
-                # for layer_name in layers_to_check[:4]:
-                #     for name, value in baseline_model.named_parameters():
-                #         if layer_name in name:
-                #             if value.requires_grad == True:
-                #                 trainable_true.append(name)
-                #             else:
-                #                 trainable_false.append(name)
-                # print('true \n',trainable_true)
-                # print(100*'=')
-                # print('false \n',trainable_false)
-                # sys.exit()
+                print("Wrong input for 'choose_resnet_architecture'. Options are r_one, r_two")
+   
         elif model_name == "c3d":
             print("Model C3D pretrained under construction...")
         elif model_name == "convlstm":
@@ -3877,7 +3872,7 @@ elif standard_or_multitask_model == "multitask":
                 conv_makers=[Convolution3D] * 4, 
                 layers=[2, 2, 2, 2],
                 sigma=0.2, 
-                frames_per_clip=FRAMES_PER_CLIP,
+                frames_per_clip=frames_per_clip,
                 device=device
             )
             print("The total trainable parameters of the ResNet with MaTL sharing are: " + str(count_parameters(mtl_matl)))
@@ -3943,55 +3938,134 @@ elif standard_or_multitask_model == "multitask":
 
     elif "pretrained" in pretrained_or_simple_model :
         if "resnet" in model_name:
-            #ucf_pretrained_model_path = "/gpu-data/UCF101/pretrained_models/resnet_18_model_0716.pth"
-            ucf_pretrained_model_path = "/gpu-data/UCF101/pretrained_models/pretrained_kinetics_resnet_ucf101_model_1008.pth"
-            #____________________________________________ LWS Sharing Model ____________________________________________#
-            mtl_lws = PreTrainedR3D18LWS(
-                task_outputs=task_outputs, 
-                num_modules=len(list(task_outputs.keys())), 
-                device=device,
-                dataset_pretrained_model_chooser=pretrained_or_simple_model,
-                pretrained_model_path=ucf_pretrained_model_path,
-                num_freeze_layers=frozen_layers
-            )
-            print("The total trainable parameters of the ResNet with LWS sharing are: " + str(count_parameters(mtl_lws)))
+            if choose_resnet_architecture == 'r_one':
+                #ucf_pretrained_model_path = "/gpu-data/UCF101/pretrained_models/resnet_18_model_0716.pth"
+                ucf_pretrained_model_path = "/gpu-data/UCF101/pretrained_models/pretrained_kinetics_resnet_ucf101_model_1008.pth"
+                #____________________________________________ LWS Sharing Model ____________________________________________#
+                mtl_lws = PreTrainedR3D18LWS(
+                    task_outputs=task_outputs, 
+                    num_modules=len(list(task_outputs.keys())), 
+                    device=device,
+                    dataset_pretrained_model_chooser=pretrained_or_simple_model,
+                    pretrained_model_path=ucf_pretrained_model_path,
+                    num_freeze_layers=frozen_layers
+                )
+                print("The total trainable parameters of the ResNet with LWS sharing are: " + str(count_parameters(mtl_lws)))
 
-            #____________________________________________ Full Sharing Model ____________________________________________#
-            mtl_full = HPSPretrainedResNet(
-                task_outputs=task_outputs,
-                device=device,
-                dataset_pretrained_model_chooser=pretrained_or_simple_model,
-                pretrained_model_path=ucf_pretrained_model_path,
-                num_freeze_layers=frozen_layers
-            )
-            print("The total trainable parameters of the ResNet with Full sharing are: " + str(count_parameters(mtl_full)))
+                #____________________________________________ Full Sharing Model ____________________________________________#
+                mtl_full = HPSPretrainedResNet(
+                    task_outputs=task_outputs,
+                    device=device,
+                    dataset_pretrained_model_chooser=pretrained_or_simple_model,
+                    pretrained_model_path=ucf_pretrained_model_path,
+                    num_freeze_layers=frozen_layers
+                )
+                print("The total trainable parameters of the ResNet with Full sharing are: " + str(count_parameters(mtl_full)))
 
-            #_______________________________________ Soft Parameter Sharing Model ______________________________________#
-            alpha_same_ = cross_stitch_sigma
-            alpha_diff_ = 1.0 - cross_stitch_sigma
-            mtl_cross_stich = CrossStitchPretrainedResNetVideo(
-                task_outputs=task_outputs, 
-                alpha_same=alpha_same_, 
-                alpha_diff=alpha_diff_,
-                device=device,
-                dataset_pretrained_model_chooser=pretrained_or_simple_model,
-                pretrained_model_path=ucf_pretrained_model_path,
-                num_freeze_layers=frozen_layers
-            )
-            print("The total trainable parameters of the ResNet with Cross-Stitch sharing are: " + str(count_parameters(mtl_cross_stich)))
+                #_______________________________________ Soft Parameter Sharing Model ______________________________________#
+                alpha_same_ = cross_stitch_sigma
+                alpha_diff_ = 1.0 - cross_stitch_sigma
+                mtl_cross_stich = CrossStitchPretrainedResNetVideo(
+                    task_outputs=task_outputs, 
+                    alpha_same=alpha_same_, 
+                    alpha_diff=alpha_diff_,
+                    device=device,
+                    dataset_pretrained_model_chooser=pretrained_or_simple_model,
+                    pretrained_model_path=ucf_pretrained_model_path,
+                    num_freeze_layers=frozen_layers
+                )
+                print("The total trainable parameters of the ResNet with Cross-Stitch sharing are: " + str(count_parameters(mtl_cross_stich)))
 
-            #___________________________________________ Task Routing Model ____________________________________________#
-            mtl_matl = MaTLPretrainedResnetVideo(
-                task_outputs=task_outputs, 
-                sigma=0.6, 
-                device=device,
-                dataset_pretrained_model_chooser=pretrained_or_simple_model,
-                pretrained_model_path=ucf_pretrained_model_path,
-                frames_per_clip=FRAMES_PER_CLIP,
-                num_freeze_layers=frozen_layers   
-            )
-            print("The total trainable parameters of the ResNet with MaTL sharing are: " + str(count_parameters(mtl_matl)))
-        
+                #___________________________________________ Task Routing Model ____________________________________________#
+                mtl_matl = MaTLPretrainedResnetVideo(
+                    task_outputs=task_outputs, 
+                    sigma=0.6, 
+                    device=device,
+                    dataset_pretrained_model_chooser=pretrained_or_simple_model,
+                    pretrained_model_path=ucf_pretrained_model_path,
+                    frames_per_clip=frames_per_clip,
+                    num_freeze_layers=frozen_layers   
+                )
+                print("The total trainable parameters of the ResNet with MaTL sharing are: " + str(count_parameters(mtl_matl)))
+            
+            elif choose_resnet_architecture == 'r_two':
+                if four_or_seven == 400:
+                    #____________________________________________ Full Sharing Model ____________________________________________#
+                    model_depth = int(model_name.split("_")[1])
+                    pretrained_model_path = "/gpu-data/pretrained_models/resnet-"+str(model_depth)+"-kinetics.pth"
+                    mtl_full = HPSPretrainedResNet400(
+                        task_outputs=task_outputs,
+                        model_depth=model_depth,
+                        pretrained_model_path=pretrained_model_path,
+                        device=device,
+                        num_freeze_layers=frozen_layers
+                    )
+                    print("The total trainable parameters of the ResNet with Full sharing are: " + str(count_parameters(mtl_full)))
+                
+                    #_______________________________________ Soft Parameter Sharing Model ______________________________________#
+                    alpha_same_ = cross_stitch_sigma
+                    alpha_diff_ = 1.0 - cross_stitch_sigma
+                    model_depth = int(model_name.split("_")[1])
+                    pretrained_model_path = "/gpu-data/pretrained_models/resnet-"+str(model_depth)+"-kinetics.pth"
+                    mtl_cross_stich = CrossStitchPretrainedResNet400(
+                        task_outputs=task_outputs, 
+                        alpha_same=alpha_same_, 
+                        alpha_diff=alpha_diff_,
+                        model_depth=model_depth,
+                        pretrained_model_path=pretrained_model_path,
+                        num_freeze_layers=frozen_layers,
+                        device=device
+                    )
+                    print("The total trainable parameters of the ResNet with Cross-Stitch sharing are: " + str(count_parameters(mtl_cross_stich)))
+                    sys.exit()
+                    #____________________________________________ LWS Sharing Model ____________________________________________#
+                    model_depth = int(model_name.split("_")[1])
+                    pretrained_model_path = "/gpu-data/pretrained_models/resnet-"+str(model_depth)+"-kinetics.pth"
+                    mtl_lws = LWSPretrainedResNet400(
+                        task_outputs=task_outputs, 
+                        model_depth=model_depth,
+                        pretrained_model_path=pretrained_model_path,
+                        num_freeze_layers=frozen_layers,
+                        device=device
+                    )
+                    print("The total trainable parameters of the ResNet with LWS sharing are: " + str(count_parameters(mtl_lws)))
+
+                    #___________________________________________ Task Routing Model ____________________________________________#
+                    # matl_sigma = cross_stitch_sigma
+                    # mtl_matl = MaTLPretrainedResnet400(
+                    #     task_outputs=task_outputs, 
+                    #     sigma=matl_sigma, 
+                    #     device=device,
+                    #     dataset_pretrained_model_chooser=pretrained_or_simple_model,
+                    #     pretrained_model_path=ucf_pretrained_model_path,
+                    #     frames_per_clip=frames_per_clip,
+                    #     num_freeze_layers=frozen_layers   
+                    # )
+                    # print("The total trainable parameters of the ResNet with MaTL sharing are: " + str(count_parameters(mtl_matl)))
+            
+                elif four_or_seven == 700:
+                    print("Under Construction... Errors will occur... :)")
+                    #____________________________________________ Full Sharing Model ____________________________________________#
+                    model_depth = int(model_name.split("_")[1])
+                    # pretrained_model_path = "/gpu-data/pretrained_models/resnet-"+str(model_depth)+"-kinetics.pth"
+                    pretrained_model_path = "/gpu-data/pretrained_models/r3d"+str(model_depth)+"_K_200ep.pth"
+                    mtl_full = HPSPretrainedResNet700(
+                        task_outputs=task_outputs,
+                        model_depth=model_depth,
+                        pretrained_model_path=pretrained_model_path,
+                        device=device,
+                        num_freeze_layers=frozen_layers
+                    )
+                    print("The total trainable parameters of the ResNet with Full sharing are: " + str(count_parameters(mtl_full)))
+                
+
+                else:
+                    print("Wrong input for four_or_seven. Options are 400 or 700")
+            
+            else:
+                print("Wrong input for 'choose_resnet_architecture'. Options are r_one, r_two")
+   
+
         elif model_name == "c3d":
             print("Model C3D under construction...")
 
