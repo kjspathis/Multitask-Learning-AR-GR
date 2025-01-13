@@ -114,7 +114,14 @@ class TrainerMTLLWSTVT:
             self.model = model.to(device)
 
         # Initialize the loss and optimizer
-        self.optimizer = optimizer(self.model.parameters(), lr=sgd_lr)
+        #self.optimizer = optimizer(self.model.parameters(), lr=sgd_lr)
+        if (optimizer == 'SGD'): 
+            # 5e-4
+            self.optimizer = torch.optim.SGD(self.model.parameters(), lr=self.sgd_lr, momentum=0.9, weight_decay=1e-3)                       # for SGD
+        elif (optimizer == 'Adam'): 
+            self.optimizer = torch.optim.Adam(self.model.parameters(), lr=self.sgd_lr, weight_decay=5e-4)                                    # for Adam
+        else:
+            print("Wrong optimizer")
 
         # Initialize model state name
         self.total_model_state = "/models/" + model_state + ".pth"   

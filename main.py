@@ -4623,7 +4623,7 @@ elif standard_or_multitask_train == "multitask":
                     mtl_trainloader=mtl_trainloader, 
                     mtl_validloader=mtl_validloader,
                     mtl_testloader=mtl_testloader, 
-                    optimizer=torch.optim.Adam, 
+                    optimizer=optimizer, 
                     loss_fn=loss_fn, 
                     metric_fn=metric_fn, 
                     num_tasks=num_tasks_, 
@@ -4679,7 +4679,7 @@ elif standard_or_multitask_train == "multitask":
                     mtl_trainloader=mtl_trainloader, 
                     mtl_validloader=mtl_validloader,
                     mtl_testloader=mtl_testloader, 
-                    optimizer=torch.optim.Adam, 
+                    optimizer=optimizer, 
                     loss_fn=nn.CrossEntropyLoss(), 
                     loss_method=loss_method,
                     metric_fn=metric_fn, 
@@ -4737,7 +4737,7 @@ elif standard_or_multitask_train == "multitask":
                     mtl_trainloader=mtl_trainloader,
                     mtl_validloader=mtl_validloader, 
                     mtl_testloader=mtl_testloader, 
-                    optimizer=torch.optim.Adam, 
+                    optimizer=optimizer, 
                     loss_fn=nn.CrossEntropyLoss(), 
                     loss_method=loss_method,
                     metric_fn=metric_fn, 
@@ -4755,11 +4755,15 @@ elif standard_or_multitask_train == "multitask":
                 if iterations == 30000:
                     for iteration in range(iterations):
                         mtl_full_trainer.trainstep(iteration)
+                        if iteration % 1000 == 0:
+                            mtl_full_trainer.save_the_model()
                         if iteration == 10000 or iteration == 20000:
                             mtl_full_trainer.evaluation(iteration)
                 if iterations == 20000:
                     for iteration in range(iterations):
                         mtl_full_trainer.trainstep(iteration)
+                        if iteration % 1000 == 0:
+                            mtl_full_trainer.save_the_model()
                         if iteration == 10000:
                             mtl_full_trainer.inference()
                 elif iterations == 10000:
@@ -4792,7 +4796,7 @@ elif standard_or_multitask_train == "multitask":
                     mtl_trainloader=mtl_trainloader,
                     mtl_validloader=mtl_validloader, 
                     mtl_testloader=mtl_testloader, 
-                    optimizer=torch.optim.Adam, 
+                    optimizer=optimizer, 
                     loss_fn=nn.CrossEntropyLoss(), 
                     loss_method=loss_method,
                     metric_fn=metric_fn, 
@@ -4810,11 +4814,15 @@ elif standard_or_multitask_train == "multitask":
                 if iterations == 30000:
                     for iteration in range(iterations):
                         mtl_matl_trainer.trainstep(iteration)
+                        if iteration % 1000 == 0:
+                            mtl_matl_trainer.save_the_model()
                         if iteration == 10000 or iteration == 20000:
                             mtl_matl_trainer.evaluation(iteration)
                 if iterations == 20000:
                     for iteration in range(iterations):
                         mtl_matl_trainer.trainstep(iteration)
+                        if iteration % 1000 == 0:
+                            mtl_matl_trainer.save_the_model()
                         if iteration == 10000:
                             mtl_matl_trainer.inference()
                 elif iterations == 10000:
@@ -4848,7 +4856,7 @@ elif standard_or_multitask_train == "multitask":
                     mtl_trainloader=mtl_trainloader, 
                     mtl_validloader=mtl_validloader,
                     mtl_testloader=mtl_testloader, 
-                    optimizer=torch.optim.Adam, 
+                    optimizer=optimizer, 
                     loss_fn=nn.CrossEntropyLoss(), 
                     loss_method=loss_method,
                     metric_fn=metric_fn, 

@@ -97,9 +97,16 @@ class TrainerMTLFullCustomTVT:
             K=num_tasks, 
             fi=2,
         )
-
+        
         optimizer_params = [{'params': self.model.parameters()}, {'params': self.multitask_loss_calculator.parameters(), 'weight_decay': 0}]
-        self.optimizer = optimizer(params=optimizer_params, lr=lr)
+        # self.optimizer = optimizer(params=optimizer_params, lr=lr)
+        if (optimizer == 'SGD'): 
+            # 5e-4
+            self.optimizer = torch.optim.SGD(optimizer_params, lr=self.lr, momentum=0.9, weight_decay=1e-3)                  # for SGD
+        elif (optimizer == 'Adam'): 
+            self.optimizer = torch.optim.Adam(optimizer_params, lr=self.lr, weight_decay=5e-4)                                    # for Adam
+        else:
+            print("Wrong optimizer")
 
         self.total_model_state = "/models/" + model_state + ".pth"   
 
