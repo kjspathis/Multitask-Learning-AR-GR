@@ -144,10 +144,40 @@ class TrainerMTLLWSCustomTVT:
             with open(self.val_file_path, 'w', newline='') as csv_val:
                 val_writer = csv.writer(csv_val)
                 val_writer.writerow(val_header)
+            
+            self.model_saves_count = 0
+            self.track_model_saves = "/training_stats/" + csv_results_filename + '_model_saves.csv'
+            model_saves = ['Iteration', 'Checkpoint']
+            with open(self.track_model_saves, 'w', newline='') as csv_model_saves:
+                model_saves_writer = csv.writer(csv_model_saves)
+                model_saves_writer.writerow(model_saves)
                     
         else:
             self.train_file_path = "/training_stats/" + csv_results_filename + '_train.csv'
             self.val_file_path = "/training_stats/" + csv_results_filename + '_validation.csv'
+            self.track_model_saves = "/training_stats/" + csv_results_filename + '_model_saves.csv'
+
+            # Open the CSV file and read its contents
+            last_iteration = 0
+            try:
+                with open(self.track_model_saves, 'r') as csv_model_saves:
+                    model_saves_reader = csv.reader(csv_model_saves)
+                    # Skip the header row
+                    next(model_saves_reader)
+                    # Iterate through the rows to find the last one
+                    for row in model_saves_reader:
+                        last_iteration = row[0]  # Assuming "Iteration" is the first column
+            except FileNotFoundError:
+                print(f"File not found: {self.track_model_saves}")
+            except Exception as e:
+                print(f"An error occurred: {e}")
+
+            # Print or use the last iteration value
+            if last_iteration is not None:
+                self.model_saves_count = last_iteration
+                print(f"Last iteration: {last_iteration}")
+            else:
+                print("No data found in the 'Iteration' column.")
 
             self.class_acc_file_path = []
             for task in range(self.num_tasks):
@@ -459,6 +489,16 @@ class TrainerMTLLWSCustomTVT:
         #             with open(self.class_acc_file_path[task], 'a', newline='') as csv_eval:
         #                 eval_writer = csv.writer(csv_eval)
         #                 eval_writer.writerow(eval_results_row)
+        return None
+    
+    def save_the_model(self):
+        torch.save(self.model.state_dict(), self.total_model_state)
+        self.model_saves_count += 1
+        model_saves = [self.model_saves_count, 1000]
+        with open(self.track_model_saves, 'a', newline='') as csv_model_saves:
+            model_saves_writer = csv.writer(csv_model_saves)
+            model_saves_writer.writerow(model_saves)
+        print("Saved the model successfully!",self.model_saves_count)
         return None
     
     def get_per_class_acc(self):

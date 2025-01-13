@@ -8,43 +8,43 @@
 ############                3D-ResNet-18 (SPS s=0.2)                ############
 ###----------------------> Commands for UCF101 - IsoGD <---------------------### 
 ### mtl loss : average
-python3 main.py --dataset "UCF101_IsoGD_rgb" --split "train_val_test" --device "0" --date "0209_bs8_it30" -tmm "cross_stitch" -css 0.2 -lm "average" --standard_or_multitask_train "multitask" --standard_or_multitask_model "multitask" -mn "resnet_18" --pretrained_or_simple_model "pretrained_Kinetics_r3d18" -lr 0.001 -itr 10000 -eoi "iterations" -imt "False"           
+python3 main.py --dataset "UCF101_IsoGD_rgb"  -fos 400 -cra "r_two" --split "train_val_test" --device "0" --date "0209_bs8_it30" -tmm "cross_stitch" -css 0.2 -lm "average" --standard_or_multitask_train "multitask" --standard_or_multitask_model "multitask" -mn "resnet_18" --pretrained_or_simple_model "pretrained_Kinetics_r3d18" -lr 0.001 -itr 10000 -eoi "iterations" -imt "False"           
 
 ### mtl loss : dwa
-python3 main.py --dataset "UCF101_IsoGD_rgb" --split "train_val_test" --device "0" --date "0209_bs8_it30" -tmm "cross_stitch" -css 0.2 -lm "dwa" --standard_or_multitask_train "multitask" --standard_or_multitask_model "multitask" -mn "resnet_18" --pretrained_or_simple_model "pretrained_Kinetics_r3d18" -lr 0.001 -itr 10000 -eoi "iterations" -imt "False"           
+python3 main.py --dataset "UCF101_IsoGD_rgb"  -fos 400 -cra "r_two" --split "train_val_test" --device "0" --date "0209_bs8_it30" -tmm "cross_stitch" -css 0.2 -lm "dwa" --standard_or_multitask_train "multitask" --standard_or_multitask_model "multitask" -mn "resnet_18" --pretrained_or_simple_model "pretrained_Kinetics_r3d18" -lr 0.001 -itr 10000 -eoi "iterations" -imt "False"           
 
 ### mtl loss : automatic
-python3 main.py --dataset "UCF101_IsoGD_rgb" --split "train_val_test" --device "0" --date "0209_bs8_it30" -tmm "cross_stitch" -css 0.2 -lm "automatic" --standard_or_multitask_train "multitask" --standard_or_multitask_model "multitask" -mn "resnet_18" --pretrained_or_simple_model "pretrained_Kinetics_r3d18" -lr 0.001 -itr 10000 -eoi "iterations" -imt "False"           
+python3 main.py --dataset "UCF101_IsoGD_rgb"  -fos 400 -cra "r_two" --split "train_val_test" --device "0" --date "0209_bs8_it30" -tmm "cross_stitch" -css 0.2 -lm "automatic" --standard_or_multitask_train "multitask" --standard_or_multitask_model "multitask" -mn "resnet_18" --pretrained_or_simple_model "pretrained_Kinetics_r3d18" -lr 0.001 -itr 10000 -eoi "iterations" -imt "False"           
 
 ###--------------------> Commands for UCF101 - NVGesture <--------------------###
 ### mtl loss : average
-python3 main.py --dataset "UCF101_NVGesture_rgb" --split "train_val_test" --device "0" --date "0209_bs8_it30" -tmm "cross_stitch" -css 0.2 -lm "average" --standard_or_multitask_train "multitask" --standard_or_multitask_model "multitask" -mn "resnet_18" --pretrained_or_simple_model "pretrained_Kinetics_r3d18" -lr 0.001 -itr 10000 -eoi "iterations" -imt "False"           
+python3 main.py --dataset "UCF101_NVGesture_rgb"  -fos 400 -cra "r_two" --split "train_val_test" --device "0" --date "0209_bs8_it30" -tmm "cross_stitch" -css 0.2 -lm "average" --standard_or_multitask_train "multitask" --standard_or_multitask_model "multitask" -mn "resnet_18" --pretrained_or_simple_model "pretrained_Kinetics_r3d18" -lr 0.001 -itr 10000 -eoi "iterations" -imt "False"           
 
 ### mtl loss : dwa
-python3 main.py --dataset "UCF101_NVGesture_rgb" --split "train_val_test" --device "0" --date "0209_bs8_it30" -tmm "cross_stitch" -css 0.2 -lm "dwa" --standard_or_multitask_train "multitask" --standard_or_multitask_model "multitask" -mn "resnet_18" --pretrained_or_simple_model "pretrained_Kinetics_r3d18" -lr 0.001 -itr 10000 -eoi "iterations" -imt "False"           
+python3 main.py --dataset "UCF101_NVGesture_rgb"  -fos 400 -cra "r_two" --split "train_val_test" --device "0" --date "0209_bs8_it30" -tmm "cross_stitch" -css 0.2 -lm "dwa" --standard_or_multitask_train "multitask" --standard_or_multitask_model "multitask" -mn "resnet_18" --pretrained_or_simple_model "pretrained_Kinetics_r3d18" -lr 0.001 -itr 10000 -eoi "iterations" -imt "False"           
 
 ### mtl loss : automatic
-python3 main.py --dataset "UCF101_NVGesture_rgb" --split "train_val_test" --device "0" --date "0209_bs8_it30" -tmm "cross_stitch" -css 0.2 -lm "automatic" --standard_or_multitask_train "multitask" --standard_or_multitask_model "multitask" -mn "resnet_18" --pretrained_or_simple_model "pretrained_Kinetics_r3d18" -lr 0.001 -itr 10000 -eoi "iterations" -imt "False"           
+python3 main.py --dataset "UCF101_NVGesture_rgb"  -fos 400 -cra "r_two" --split "train_val_test" --device "0" --date "0209_bs8_it30" -tmm "cross_stitch" -css 0.2 -lm "automatic" --standard_or_multitask_train "multitask" --standard_or_multitask_model "multitask" -mn "resnet_18" --pretrained_or_simple_model "pretrained_Kinetics_r3d18" -lr 0.001 -itr 10000 -eoi "iterations" -imt "False"           
 
 ###-------------> Commands for NTURGBD_ar - NTURGBD_gr_IsoGD_rgb <-------------###
 ### mtl loss : average
-python3 main.py --dataset "NTURGBD_ar_IsoGD_rgb+" --split "train_val_test" --device "0" --date "0209_bs8_it30" -tmm "cross_stitch" -css 0.2 -lm "average" --standard_or_multitask_train "multitask" --standard_or_multitask_model "multitask" -mn "resnet_18" --pretrained_or_simple_model "pretrained_Kinetics_r3d18" -lr 0.001 -itr 10000 -eoi "iterations" -imt "False"           
+python3 main.py --dataset "NTURGBD_ar_IsoGD_rgb+" -fos 400 -cra "r_two" --split "train_val_test" --device "0" --date "0111_bs8_it30" -tmm "cross_stitch" -css 0.8 -lm "average" --standard_or_multitask_train "multitask" --standard_or_multitask_model "multitask" -mn "resnet_18" --pretrained_or_simple_model "pretrained_Kinetics_r3d18" -lr 0.001 -itr 4000 -eoi "iterations" -imt "True"           
 
 ### mtl loss : dwa
-python3 main.py --dataset "NTURGBD_ar_IsoGD_rgb+" --split "train_val_test" --device "0" --date "0209_bs8_it30" -tmm "cross_stitch" -css 0.2 -lm "dwa" --standard_or_multitask_train "multitask" --standard_or_multitask_model "multitask" -mn "resnet_18" --pretrained_or_simple_model "pretrained_Kinetics_r3d18" -lr 0.001 -itr 10000 -eoi "iterations" -imt "False"           
+python3 main.py --dataset "NTURGBD_ar_IsoGD_rgb+"  -fos 400 -cra "r_two" --split "train_val_test" --device "0" --date "0209_bs8_it30" -tmm "cross_stitch" -css 0.2 -lm "dwa" --standard_or_multitask_train "multitask" --standard_or_multitask_model "multitask" -mn "resnet_18" --pretrained_or_simple_model "pretrained_Kinetics_r3d18" -lr 0.001 -itr 10000 -eoi "iterations" -imt "False"           
 
 ### mtl loss : automatic
-python3 main.py --dataset "NTURGBD_ar_IsoGD_rgb+" --split "train_val_test" --device "0" --date "0209_bs8_it30" -tmm "cross_stitch" -css 0.2 -lm "automatic" --standard_or_multitask_train "multitask" --standard_or_multitask_model "multitask" -mn "resnet_18" --pretrained_or_simple_model "pretrained_Kinetics_r3d18" -lr 0.001 -itr 10000 -eoi "iterations" -imt "False"           
+python3 main.py --dataset "NTURGBD_ar_IsoGD_rgb+"  -fos 400 -cra "r_two" --split "train_val_test" --device "0" --date "0209_bs8_it30" -tmm "cross_stitch" -css 0.2 -lm "automatic" --standard_or_multitask_train "multitask" --standard_or_multitask_model "multitask" -mn "resnet_18" --pretrained_or_simple_model "pretrained_Kinetics_r3d18" -lr 0.001 -itr 10000 -eoi "iterations" -imt "False"           
 
 ###-----------> Commands for NTURGBD_ar - NTURGBD_gr_NVGesture_rgb <-----------###
 ### mtl loss : average
-python3 main.py --dataset "NTURGBD_ar_NVGesture_rgb+" --split "train_val_test" --device "0" --date "0209_bs8_it30" -tmm "cross_stitch" -css 0.2 -lm "average" --standard_or_multitask_train "multitask" --standard_or_multitask_model "multitask" -mn "resnet_18" --pretrained_or_simple_model "pretrained_Kinetics_r3d18" -lr 0.001 -itr 10000 -eoi "iterations" -imt "False"           
+python3 main.py --dataset "NTURGBD_ar_NVGesture_rgb+" -fos 400 -cra "r_two" --split "train_val_test" --device "0" --date "0209_bs8_it30" -tmm "cross_stitch" -css 0.2 -lm "average" --standard_or_multitask_train "multitask" --standard_or_multitask_model "multitask" -mn "resnet_18" --pretrained_or_simple_model "pretrained_Kinetics_r3d18" -lr 0.001 -itr 10000 -eoi "iterations" -imt "False"           
 
 ### mtl loss : dwa
-python3 main.py --dataset "NTURGBD_ar_NVGesture_rgb+" --split "train_val_test" --device "0" --date "0209_bs8_it30" -tmm "cross_stitch" -css 0.2 -lm "dwa" --standard_or_multitask_train "multitask" --standard_or_multitask_model "multitask" -mn "resnet_18" --pretrained_or_simple_model "pretrained_Kinetics_r3d18" -lr 0.001 -itr 10000 -eoi "iterations" -imt "False"           
+python3 main.py --dataset "NTURGBD_ar_NVGesture_rgb+"  -fos 400 -cra "r_two" --split "train_val_test" --device "0" --date "0209_bs8_it30" -tmm "cross_stitch" -css 0.2 -lm "dwa" --standard_or_multitask_train "multitask" --standard_or_multitask_model "multitask" -mn "resnet_18" --pretrained_or_simple_model "pretrained_Kinetics_r3d18" -lr 0.001 -itr 10000 -eoi "iterations" -imt "False"           
 
 ### mtl loss : automatic
-python3 main.py --dataset "NTURGBD_ar_NVGesture_rgb+" --split "train_val_test" --device "0" --date "0209_bs8_it30" -tmm "cross_stitch" -css 0.2 -lm "automatic" --standard_or_multitask_train "multitask" --standard_or_multitask_model "multitask" -mn "resnet_18" --pretrained_or_simple_model "pretrained_Kinetics_r3d18" -lr 0.001 -itr 10000 -eoi "iterations" -imt "False"           
+python3 main.py --dataset "NTURGBD_ar_NVGesture_rgb+"  -fos 400 -cra "r_two" --split "train_val_test" --device "0" --date "0209_bs8_it30" -tmm "cross_stitch" -css 0.2 -lm "automatic" --standard_or_multitask_train "multitask" --standard_or_multitask_model "multitask" -mn "resnet_18" --pretrained_or_simple_model "pretrained_Kinetics_r3d18" -lr 0.001 -itr 10000 -eoi "iterations" -imt "False"           
 
 ################################################################################
 ###                            Argument Explaination                         ###

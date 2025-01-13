@@ -100,6 +100,10 @@ from trainers.mtl_trainiter_multimodal_mtl_full import TrainerMTLMultimodalTVT_F
 from trainers.mtl_trainiter_lws_multimodal import TrainerMTLLWSCustomTVT_Multimodal, TrainerMTLLWSTVT_Multimodal
 #from trainers.mtl_trainiter_lws_mtlloss_multimodal import TrainerMTLLWSCustomTVT_Multimodal
 
+
+from get_results import GetResultFromTrainedModel
+
+
 ################################################################################################################################################
 """                                                    Arguments for ArgumentParser                                                          """
 ################################################################################################################################################
@@ -124,6 +128,7 @@ parser.add_argument('-itr', '--iterations', default=2000, type=int, help='choose
 parser.add_argument('-itre', '--iteration_eval', default=20, type=int, help='choose the iteration where the model will be checked')
 parser.add_argument('-eoi', '--epochs_or_iterations', default="epochs", type=str, help='choose epochs or iterations for training')
 parser.add_argument('-tmm', '--training_multitask_method', default="lws", type=str, help='choose multitask method for training')
+parser.add_argument('-opt', '--optimizer', default='Adam', type=str, help='choose an optimizer')
 
 parser.add_argument('-lm', '--loss_method', default='average', type=str, help='choose the loss method for multitask training')
 parser.add_argument('-css', '--cross_stitch_sigma', default=0.2, type=float, help='choose the cross stitch size for multitask training')
@@ -136,6 +141,8 @@ parser.add_argument('-cra', '--choose_resnet_architecture', default='r_one', typ
 
 parser.add_argument('-ift', '--is_first_train', default='True', type=str, help='choose if the model is trained for the first time')
 parser.add_argument('-pmn', '--pretrained_model_name', default='no_pretrained', type=str, help='choose the pretrained model name')
+
+parser.add_argument('-tor', '--train_or_results', default='train', type=str, help='choose if the model will be trained or if you will test it')
 
 args = parser.parse_args()
 
@@ -157,6 +164,7 @@ iterations = args.iterations
 iteration_eval = args.iteration_eval
 epochs_or_iterations = args.epochs_or_iterations
 training_multitask_method = args.training_multitask_method
+optimizer = args.optimizer
 loss_method = args.loss_method
 cross_stitch_sigma = args.cross_stitch_sigma
 frozen_layers = args.frozen_layers
@@ -166,6 +174,7 @@ is_first_train = args.is_first_train
 pretrained_model_name = args.pretrained_model_name
 four_or_seven = args.four_or_seven
 choose_resnet_architecture = args.choose_resnet_architecture
+train_or_results = args.train_or_results
 
 ################################################################################################################################################
 """                                                        Define the device                                                                 """
@@ -4017,7 +4026,7 @@ elif standard_or_multitask_model == "multitask":
                         device=device
                     )
                     print("The total trainable parameters of the ResNet with Cross-Stitch sharing are: " + str(count_parameters(mtl_cross_stich)))
-                    sys.exit()
+                    
                     #____________________________________________ LWS Sharing Model ____________________________________________#
                     model_depth = int(model_name.split("_")[1])
                     pretrained_model_path = "/gpu-data/pretrained_models/resnet-"+str(model_depth)+"-kinetics.pth"
@@ -4314,47 +4323,54 @@ if standard_or_multitask_train == "standard" :
         print("Wrong pretrained_or_simple_model input! The options are: pretrained or simple! \n Check line 2102")
         sys.exit()
 
-    if epochs_or_iterations == "epochs":
-        print("under construction...")
+    if train_or_results == "train":
+        if epochs_or_iterations == "epochs":
+            print("under construction...")
+        
+        elif epochs_or_iterations == "iterations":
+            CHECKPOINT = 20
+            baseline_model_trainer = TrainerBaseline(
+                model=baseline_model, 
+                train_loader=trainloader, 
+                valid_loader=valloader,
+                test_loader=testloader, 
+                optimizer=optimizer, 
+                criterion=nn.CrossEntropyLoss(),
+                lr=lr, 
+                lr_scheduler="NoScheduler",
+                model_state=results_name+"model_"+date, 
+                csv_results_filename=results_name+date,
+                model_name=results_name,
+                task_type="total",
+                checkpoint=CHECKPOINT, 
+                pretrained_or_simple=pretrained_or_simple_model,
+                device=device,
+                in_media_train=in_media_train,
+                pretrained_model_path="/models/"+results_name+"model_"+date+".pth"
+            )
+            
+            for iteration in range(iterations):
+                baseline_model_trainer.trainstep(iteration)
+                # if iteration % (50*CHECKPOINT) == 0:
+                #     baseline_model_trainer.validation(iteration)
+
+                if iteration == 20000:
+                    baseline_model_trainer.evaluation()
+
+                if iteration == 50000:
+                    baseline_model_trainer.evaluation()
+            
+            baseline_model_trainer.evaluation()
+
+        else:
+            print("Wrong epochs_or_iterations input! Options are: epochs or iterations! \n Check line 2389")
+            sys.exit()
+
+    elif train_or_results == "results":
+        print("under construction")
     
-    elif epochs_or_iterations == "iterations":
-        CHECKPOINT = 20
-        baseline_model_trainer = TrainerBaseline(
-            model=baseline_model, 
-            train_loader=trainloader, 
-            valid_loader=valloader,
-            test_loader=testloader, 
-            optimizer=torch.optim.Adam, 
-            criterion=nn.CrossEntropyLoss(),
-            lr=lr, 
-            lr_scheduler="NoScheduler",
-            model_state=results_name+"model_"+date, 
-            csv_results_filename=results_name+date,
-            model_name=results_name,
-            task_type="total",
-            checkpoint=CHECKPOINT, 
-            pretrained_or_simple=pretrained_or_simple_model,
-            device=device,
-            in_media_train=in_media_train,
-            pretrained_model_path="/models/"+results_name+"model_"+date+".pth"
-        )
-        
-        for iteration in range(iterations):
-            baseline_model_trainer.trainstep(iteration)
-            # if iteration % (50*CHECKPOINT) == 0:
-            #     baseline_model_trainer.validation(iteration)
-
-            if iteration == 20000:
-                baseline_model_trainer.evaluation()
-
-            if iteration == 50000:
-                baseline_model_trainer.evaluation()
-        
-        baseline_model_trainer.evaluation()
-
-    else:
-        print("Wrong epochs_or_iterations input! Options are: epochs or iterations! \n Check line 2389")
-        sys.exit()
+    else: 
+        print("Wrong input for train_or_results. Options are 'train' or 'results' .")
 
 ################################################################################################################################################
 ###______________________________________________  Multi-step Transfer Learning training ____________________________________________________###
@@ -4594,364 +4610,335 @@ elif standard_or_multitask_train == "multitask":
             print("Wrong pretrained_or_simple_model input! The options are: pretrained or simple! \n Check line 3054")
             sys.exit()
 
-    if epochs_or_iterations == "epochs":
-        print("under construction 5724")
+    if train_or_results == "train":
+        if epochs_or_iterations == "epochs":
+            print("under construction 5724")
+        
+        elif epochs_or_iterations == "iterations":
+            ###___________________________________ LWS TVT _____________________________________###
+            if training_multitask_method == "lws":
+                CHECKPOINT = 20
+                mtl_lws_trainer = TrainerMTLLWSTVT(
+                    model=mtl_lws, 
+                    mtl_trainloader=mtl_trainloader, 
+                    mtl_validloader=mtl_validloader,
+                    mtl_testloader=mtl_testloader, 
+                    optimizer=torch.optim.Adam, 
+                    loss_fn=loss_fn, 
+                    metric_fn=metric_fn, 
+                    num_tasks=num_tasks_, 
+                    nes_samples=8, 
+                    nes_lr=0.01,  
+                    sgd_samples=8, 
+                    sgd_lr=0.001, 
+                    model_state=results_name+"model_"+date, 
+                    csv_results_filename=results_name+date,
+                    checkpoint=CHECKPOINT,
+                    device=device,
+                    in_media_train=in_media_train,
+                    pretrained_model_path="/models/"+results_name+"model_"+date+".pth"
+                )
+                
+                
+                if iterations == 30000:
+                    for iteration in range(iterations):
+                        mtl_lws_trainer.trainstep(iteration)
+                        if iteration == 10000 or iteration == 20000:
+                            mtl_lws_trainer.evaluation(iteration)
+                if iterations == 20000:
+                    for iteration in range(iterations):
+                        mtl_lws_trainer.trainstep(iteration)
+                        if iteration == 10000:
+                            mtl_lws_trainer.inference()
+                elif iterations == 10000:
+                    for iteration in range(iterations):
+                        mtl_lws_trainer.trainstep(iteration)
+                        if iteration % 1000 == 0:
+                            mtl_lws_trainer.save_the_model()
+                elif iterations == 5000:
+                    for iteration in range(iterations):
+                        mtl_lws_trainer.trainstep(iteration)
+                        if iteration % 1000 == 0:
+                            mtl_lws_trainer.save_the_model()
+                else:
+                    print("Do you want to rethink the iterations number? \n Check line 5665")
+                
+                mtl_lws_trainer.inference()
+                if in_media_train == "True" or iterations == 20000:
+                    mtl_lws_trainer.get_per_class_acc()
+                    if dataset_chooser == "2ARs_2GRs":
+                        mtl_lws_trainer.load_data_n_show_confusion_matrix(class_names_per_tasks=[task_0_names, task_1_names, task_2_names, task_3_names])
+                    else:
+                        mtl_lws_trainer.load_data_n_show_confusion_matrix(class_names_per_tasks=[task_0_names, task_1_names])
+            
+            ###___________________________________ LWS Custom TVT ________________________________###
+            elif training_multitask_method == "lws_custom":
+                CHECKPOINT = 20
+                mtl_lws_trainer = TrainerMTLLWSCustomTVT(
+                    model=mtl_lws, 
+                    mtl_trainloader=mtl_trainloader, 
+                    mtl_validloader=mtl_validloader,
+                    mtl_testloader=mtl_testloader, 
+                    optimizer=torch.optim.Adam, 
+                    loss_fn=nn.CrossEntropyLoss(), 
+                    loss_method=loss_method,
+                    metric_fn=metric_fn, 
+                    num_tasks=num_tasks_, 
+                    nes_samples=8, 
+                    nes_lr=0.01,  
+                    sgd_samples=8, 
+                    sgd_lr=0.001, 
+                    model_state=results_name+"model_"+date, 
+                    csv_results_filename=results_name+date, 
+                    iterations=iterations, 
+                    checkpoint=CHECKPOINT,
+                    device=device,
+                    in_media_train=in_media_train,
+                    pretrained_model_path="/models/"+results_name+"model_"+date+".pth"
+                )
+                
+                if iterations == 30000:
+                    for iteration in range(iterations):
+                        mtl_lws_trainer.trainstep(iteration)
+                        if iteration == 10000 or iteration == 20000:
+                            mtl_lws_trainer.evaluation(iteration)
+                if iterations == 20000:
+                    for iteration in range(iterations):
+                        mtl_lws_trainer.trainstep(iteration)
+                        if iteration == 10000:
+                            mtl_lws_trainer.inference()
+                elif iterations == 10000:
+                    for iteration in range(iterations):
+                        mtl_lws_trainer.trainstep(iteration)
+                        if iteration % 1000 == 0:
+                            mtl_lws_trainer.save_the_model()
+                elif iterations == 5000:
+                    for iteration in range(iterations):
+                        mtl_lws_trainer.trainstep(iteration)
+                        if iteration % 1000 == 0:
+                            mtl_lws_trainer.save_the_model()
+                else:
+                    print("Do you want to rethink the iterations number? \n Check line 5702")
+                
+                mtl_lws_trainer.inference()
+                if in_media_train == "True" or iterations == 20000:
+                    mtl_lws_trainer.get_per_class_acc()
+                    if dataset_chooser == "2ARs_2GRs":
+                        mtl_lws_trainer.load_data_n_show_confusion_matrix(class_names_per_tasks=[task_0_names, task_1_names, task_2_names, task_3_names])
+                    else:
+                        mtl_lws_trainer.load_data_n_show_confusion_matrix(class_names_per_tasks=[task_0_names, task_1_names])
+            
+
+            ###___________________________________ Full TVT _________________________________###
+            elif training_multitask_method == "full_custom":
+                CHECKPOINT = 20
+                mtl_full_trainer = TrainerMTLFullCustomTVT(
+                    model=mtl_full, 
+                    mtl_trainloader=mtl_trainloader,
+                    mtl_validloader=mtl_validloader, 
+                    mtl_testloader=mtl_testloader, 
+                    optimizer=torch.optim.Adam, 
+                    loss_fn=nn.CrossEntropyLoss(), 
+                    loss_method=loss_method,
+                    metric_fn=metric_fn, 
+                    num_tasks=num_tasks_, 
+                    lr=0.001, 
+                    model_state=results_name+"model_"+date, 
+                    csv_results_filename=results_name+date, 
+                    iterations=iterations, 
+                    checkpoint=CHECKPOINT,
+                    device=device,
+                    in_media_train=in_media_train,
+                    pretrained_model_path="/models/"+results_name+"model_"+date+".pth"
+                )
+                
+                if iterations == 30000:
+                    for iteration in range(iterations):
+                        mtl_full_trainer.trainstep(iteration)
+                        if iteration == 10000 or iteration == 20000:
+                            mtl_full_trainer.evaluation(iteration)
+                if iterations == 20000:
+                    for iteration in range(iterations):
+                        mtl_full_trainer.trainstep(iteration)
+                        if iteration == 10000:
+                            mtl_full_trainer.inference()
+                elif iterations == 10000:
+                    for iteration in range(iterations):
+                        mtl_full_trainer.trainstep(iteration)
+                        if iteration % 1000 == 0:
+                            mtl_full_trainer.save_the_model()
+                elif iterations == 5000:
+                    for iteration in range(iterations):
+                        mtl_full_trainer.trainstep(iteration)
+                        if iteration % 1000 == 0:
+                            mtl_full_trainer.save_the_model()
+                else:
+                    print("Do you want to rethink the iterations number? \n Check line 5767")
+                
+                mtl_full_trainer.inference()
+                if in_media_train == "True" or iterations == 20000:
+                    mtl_full_trainer.get_per_class_acc()
+                    if dataset_chooser == "2ARs_2GRs":
+                        mtl_full_trainer.load_data_n_show_confusion_matrix(class_names_per_tasks=[task_0_names, task_1_names, task_2_names, task_3_names])
+                    else:
+                        mtl_full_trainer.load_data_n_show_confusion_matrix(class_names_per_tasks=[task_0_names, task_1_names])
+            
+            
+            ###____________________________________ MaTL Full TVT ____________________________________###
+            elif training_multitask_method == "matl_full":
+                CHECKPOINT = 20
+                mtl_matl_trainer = TrainerMTLFullCustomTVT(
+                    model=mtl_matl, 
+                    mtl_trainloader=mtl_trainloader,
+                    mtl_validloader=mtl_validloader, 
+                    mtl_testloader=mtl_testloader, 
+                    optimizer=torch.optim.Adam, 
+                    loss_fn=nn.CrossEntropyLoss(), 
+                    loss_method=loss_method,
+                    metric_fn=metric_fn, 
+                    num_tasks=num_tasks_, 
+                    lr=0.001, 
+                    model_state=results_name+"model_"+date, 
+                    csv_results_filename=results_name+date, 
+                    iterations=iterations, 
+                    checkpoint=CHECKPOINT,
+                    device=device,
+                    in_media_train=in_media_train,
+                    pretrained_model_path="/models/"+results_name+"model_"+date+".pth"
+                )
+                
+                if iterations == 30000:
+                    for iteration in range(iterations):
+                        mtl_matl_trainer.trainstep(iteration)
+                        if iteration == 10000 or iteration == 20000:
+                            mtl_matl_trainer.evaluation(iteration)
+                if iterations == 20000:
+                    for iteration in range(iterations):
+                        mtl_matl_trainer.trainstep(iteration)
+                        if iteration == 10000:
+                            mtl_matl_trainer.inference()
+                elif iterations == 10000:
+                    for iteration in range(iterations):
+                        mtl_matl_trainer.trainstep(iteration)
+                        if iteration % 1000 == 0:
+                            mtl_matl_trainer.save_the_model()
+                elif iterations == 5000:
+                    for iteration in range(iterations):
+                        mtl_matl_trainer.trainstep(iteration)
+                        if iteration % 1000 == 0:
+                            mtl_matl_trainer.save_the_model()
+                else:
+                    print("Do you want to rethink the iterations number? \n Check line 5820")
+                
+                mtl_matl_trainer.inference()
+                if in_media_train == "True" or iterations == 20000:
+                    mtl_matl_trainer.get_per_class_acc()
+                    if dataset_chooser == "2ARs_2GRs":
+                        mtl_matl_trainer.load_data_n_show_confusion_matrix(class_names_per_tasks=[task_0_names, task_1_names, task_2_names, task_3_names])
+                    else:
+                        mtl_matl_trainer.load_data_n_show_confusion_matrix(class_names_per_tasks=[task_0_names, task_1_names])
+            
+            
+            ###___________________________________ Cross Stitch _____________________________________###
+            elif training_multitask_method == "cross_stitch":
+                # Option 1 : inputs : x, task = input
+                CHECKPOINT = 20
+                mtl_cross_stich_trainer = TrainerMTLFullCustomTVT(
+                    model=mtl_cross_stich, 
+                    mtl_trainloader=mtl_trainloader, 
+                    mtl_validloader=mtl_validloader,
+                    mtl_testloader=mtl_testloader, 
+                    optimizer=torch.optim.Adam, 
+                    loss_fn=nn.CrossEntropyLoss(), 
+                    loss_method=loss_method,
+                    metric_fn=metric_fn, 
+                    num_tasks=num_tasks_, 
+                    lr=0.001, 
+                    model_state=results_name+"model_"+date, 
+                    csv_results_filename=results_name+date, 
+                    iterations=iterations, 
+                    checkpoint=CHECKPOINT,
+                    device=device,
+                    in_media_train=in_media_train,
+                    pretrained_model_path="/models/"+results_name+"model_"+date+".pth"
+                )
+                
+                if iterations == 30000:
+                    for iteration in range(iterations):
+                        mtl_cross_stich_trainer.trainstep(iteration)
+                        if iteration == 10000 or iteration == 20000:
+                            mtl_cross_stich_trainer.evaluation(iteration)
+                if iterations == 20000:
+                    for iteration in range(iterations):
+                        mtl_cross_stich_trainer.trainstep(iteration)
+                        if iteration == 10000:
+                            mtl_cross_stich_trainer.inference()
+                elif iterations == 10000:
+                    for iteration in range(iterations):
+                        mtl_cross_stich_trainer.trainstep(iteration)
+                        if iteration % 1000 == 0:
+                            mtl_cross_stich_trainer.save_the_model()
+                elif iterations == 5000:
+                    for iteration in range(iterations):
+                        mtl_cross_stich_trainer.trainstep(iteration)
+                        if iteration % 1000 == 0:
+                            mtl_cross_stich_trainer.save_the_model()
+                else:
+                    print("Do you want to rethink the iterations number? \n Check line 5873")
+                            
+                mtl_cross_stich_trainer.inference()
+                if in_media_train == "True" or iterations == 20000:
+                    mtl_cross_stich_trainer.get_per_class_acc()
+                    if dataset_chooser == "2ARs_2GRs":
+                        mtl_cross_stich_trainer.load_data_n_show_confusion_matrix(class_names_per_tasks=[task_0_names, task_1_names, task_2_names, task_3_names])
+                    else:
+                        mtl_cross_stich_trainer.load_data_n_show_confusion_matrix(class_names_per_tasks=[task_0_names, task_1_names])
+
+        else:
+            print("Wrong epochs_or_iterations input! Options are: epochs or iterations! \n Check line 3275")
+            sys.exit()
+        
+    elif "results" in train_or_results :
+        if "hps" in train_or_results:
+            this_model = mtl_full
+            this_testloader = mtl_testloader
+        elif "sps" in train_or_results:
+            this_model = mtl_cross_stich
+            this_testloader = mtl_testloader
+        elif "lws" in train_or_results:
+            this_model = mtl_lws
+            this_testloader = mtl_testloader
+        elif "matl" in train_or_results:
+            this_model = mtl_matl
+            this_testloader = mtl_testloader
+        else:
+            print("Wrong input for the train_or_results!")
+
+        get_results_from_model = GetResultFromTrainedModel(
+            train_or_results=train_or_results,
+            model=this_model, 
+            testloader=this_testloader, 
+            loss_fn=nn.CrossEntropyLoss(), 
+            num_tasks=num_tasks_, 
+            model_state=results_name+"model_"+date, 
+            csv_results_filename=results_name+date, 
+            device=device,
+            pretrained_model_path="/models/"+results_name+"model_"+date+".pth"
+        )
+
+        if "hps" in train_or_results:
+            get_results_from_model.get_results_mtl(write_or_not=False)
+        elif "sps" in train_or_results:
+            get_results_from_model.get_results_mtl(write_or_not=False)
+        elif "lws" in train_or_results:
+            get_results_from_model.get_results_mtl(write_or_not=False)
+        elif "matl" in train_or_results:
+            get_results_from_model.get_results_mtl(write_or_not=False)
+        else:
+            print("Wrong input for the train_or_results!")
     
-    elif epochs_or_iterations == "iterations":
-        ###___________________________________ LWS TVT _____________________________________###
-        if training_multitask_method == "lws":
-            CHECKPOINT = 20
-            mtl_lws_trainer = TrainerMTLLWSTVT(
-                model=mtl_lws, 
-                mtl_trainloader=mtl_trainloader, 
-                mtl_validloader=mtl_validloader,
-                mtl_testloader=mtl_testloader, 
-                optimizer=torch.optim.Adam, 
-                loss_fn=loss_fn, 
-                metric_fn=metric_fn, 
-                num_tasks=num_tasks_, 
-                nes_samples=8, 
-                nes_lr=0.01,  
-                sgd_samples=8, 
-                sgd_lr=0.001, 
-                model_state=results_name+"model_"+date, 
-                csv_results_filename=results_name+date,
-                checkpoint=CHECKPOINT,
-                device=device,
-                in_media_train=in_media_train,
-                #pretrained_model_path="/models/"+path_to_pretrained
-                pretrained_model_path="/models/"+results_name+"model_"+date+".pth"
-            )
-            
-            # for iteration in range(iterations):
-            #     mtl_lws_trainer.trainstep(iteration)
-            #     # if iteration % (50*CHECKPOINT) == 0 and iteration != 0:
-            #     #     mtl_lws_trainer.evaluation(iteration)
-                
-            #     # if iteration == 20000:
-            #     #     mtl_lws_trainer.inference()
-            
-            if iterations == 30000:
-                for iteration in range(iterations):
-                    mtl_lws_trainer.trainstep(iteration)
-                    if iteration == 10000 or iteration == 20000:
-                        mtl_lws_trainer.evaluation(iteration)
-            if iterations == 20000:
-                for iteration in range(iterations):
-                    mtl_lws_trainer.trainstep(iteration)
-                    if iteration == 10000:
-                        mtl_lws_trainer.inference()
-            elif iterations == 10000:
-                for iteration in range(iterations):
-                    mtl_lws_trainer.trainstep(iteration)
-            elif iterations == 5000:
-                for iteration in range(iterations):
-                    mtl_lws_trainer.trainstep(iteration)
-            else:
-                print("Do you want to rethink the iterations number? \n Check line 5665")
-            
-            mtl_lws_trainer.inference()
-            if in_media_train == "True" or iterations == 20000:
-                mtl_lws_trainer.get_per_class_acc()
-                if dataset_chooser == "2ARs_2GRs":
-                    mtl_lws_trainer.load_data_n_show_confusion_matrix(class_names_per_tasks=[task_0_names, task_1_names, task_2_names, task_3_names])
-                else:
-                    mtl_lws_trainer.load_data_n_show_confusion_matrix(class_names_per_tasks=[task_0_names, task_1_names])
-        
-        ###___________________________________ LWS Custom TVT ________________________________###
-        elif training_multitask_method == "lws_custom":
-            CHECKPOINT = 20
-            mtl_lws_trainer = TrainerMTLLWSCustomTVT(
-                model=mtl_lws, 
-                mtl_trainloader=mtl_trainloader, 
-                mtl_validloader=mtl_validloader,
-                mtl_testloader=mtl_testloader, 
-                optimizer=torch.optim.Adam, 
-                loss_fn=nn.CrossEntropyLoss(), 
-                loss_method=loss_method,
-                #loss_method="dwa_lws",
-                #loss_method="automatic_lws",
-                metric_fn=metric_fn, 
-                num_tasks=num_tasks_, 
-                nes_samples=8, 
-                nes_lr=0.01,  
-                sgd_samples=8, 
-                sgd_lr=0.001, 
-                model_state=results_name+"model_"+date, 
-                csv_results_filename=results_name+date, 
-                iterations=iterations, 
-                checkpoint=CHECKPOINT,
-                device=device,
-                in_media_train=in_media_train,
-                #pretrained_model_path="/models/"+path_to_pretrained
-                pretrained_model_path="/models/"+results_name+"model_"+date+".pth"
-            )
-            
-            # for iteration in range(iterations):
-            #     mtl_lws_trainer.trainstep(iteration)
-            #     # if iteration % (50*CHECKPOINT) == 0 and iteration != 0:
-            #     #     mtl_lws_trainer.evaluation(iteration)
-
-            #     # if iteration == 1:
-            #     #     mtl_lws_trainer.inference()
-            
-            if iterations == 30000:
-                for iteration in range(iterations):
-                    mtl_lws_trainer.trainstep(iteration)
-                    if iteration == 10000 or iteration == 20000:
-                        mtl_lws_trainer.evaluation(iteration)
-            if iterations == 20000:
-                for iteration in range(iterations):
-                    mtl_lws_trainer.trainstep(iteration)
-                    if iteration == 10000:
-                        mtl_lws_trainer.inference()
-            elif iterations == 10000:
-                for iteration in range(iterations):
-                    mtl_lws_trainer.trainstep(iteration)
-            elif iterations == 5000:
-                for iteration in range(iterations):
-                    mtl_lws_trainer.trainstep(iteration)
-            else:
-                print("Do you want to rethink the iterations number? \n Check line 5702")
-            
-            mtl_lws_trainer.inference()
-            if in_media_train == "True" or iterations == 20000:
-                mtl_lws_trainer.get_per_class_acc()
-                if dataset_chooser == "2ARs_2GRs":
-                    mtl_lws_trainer.load_data_n_show_confusion_matrix(class_names_per_tasks=[task_0_names, task_1_names, task_2_names, task_3_names])
-                else:
-                    mtl_lws_trainer.load_data_n_show_confusion_matrix(class_names_per_tasks=[task_0_names, task_1_names])
-        
-
-        ###___________________________________ Full TVT _________________________________###
-        elif training_multitask_method == "full_custom":
-            CHECKPOINT = 20
-            mtl_full_trainer = TrainerMTLFullCustomTVT(
-                model=mtl_full, 
-                mtl_trainloader=mtl_trainloader,
-                mtl_validloader=mtl_validloader, 
-                mtl_testloader=mtl_testloader, 
-                optimizer=torch.optim.Adam, 
-                loss_fn=nn.CrossEntropyLoss(), 
-                loss_method=loss_method,
-                #loss_method="average",
-                #loss_method="dynamic_weight_average",
-                #loss_method="automatic_weighting",
-                metric_fn=metric_fn, 
-                num_tasks=num_tasks_, 
-                lr=0.001, 
-                model_state=results_name+"model_"+date, 
-                csv_results_filename=results_name+date, 
-                iterations=iterations, 
-                checkpoint=CHECKPOINT,
-                device=device,
-                in_media_train=in_media_train,
-                #pretrained_model_path="/models/"+path_to_pretrained
-                pretrained_model_path="/models/"+results_name+"model_"+date+".pth"
-            )
-            
-            # for iteration in range(iterations):
-            #     mtl_full_trainer.trainstep(iteration)
-            #     # if iteration % (50*CHECKPOINT) == 0 and iteration != 0:
-            #     #     mtl_full_trainer.evaluation(iteration)
-                
-            #     # if iteration == 10000 or iteration == 20000:
-            #     #     mtl_full_trainer.inference()
-
-            #     # if iteration == 10000:
-            #     #     mtl_full_trainer.inference()
-            
-            if iterations == 30000:
-                for iteration in range(iterations):
-                    mtl_full_trainer.trainstep(iteration)
-                    if iteration == 10000 or iteration == 20000:
-                        mtl_full_trainer.evaluation(iteration)
-            if iterations == 20000:
-                for iteration in range(iterations):
-                    mtl_full_trainer.trainstep(iteration)
-                    if iteration == 10000:
-                        mtl_full_trainer.inference()
-            elif iterations == 10000:
-                for iteration in range(iterations):
-                    mtl_full_trainer.trainstep(iteration)
-            elif iterations == 5000:
-                for iteration in range(iterations):
-                    mtl_full_trainer.trainstep(iteration)
-            else:
-                print("Do you want to rethink the iterations number? \n Check line 5767")
-            
-            mtl_full_trainer.inference()
-            if in_media_train == "True" or iterations == 20000:
-                mtl_full_trainer.get_per_class_acc()
-                if dataset_chooser == "2ARs_2GRs":
-                    mtl_full_trainer.load_data_n_show_confusion_matrix(class_names_per_tasks=[task_0_names, task_1_names, task_2_names, task_3_names])
-                else:
-                    mtl_full_trainer.load_data_n_show_confusion_matrix(class_names_per_tasks=[task_0_names, task_1_names])
-        
-        
-        ###____________________________________ MaTL Full TVT ____________________________________###
-        elif training_multitask_method == "matl_full":
-            CHECKPOINT = 20
-            mtl_matl_trainer = TrainerMTLFullCustomTVT(
-                model=mtl_matl, 
-                mtl_trainloader=mtl_trainloader,
-                mtl_validloader=mtl_validloader, 
-                mtl_testloader=mtl_testloader, 
-                optimizer=torch.optim.Adam, 
-                loss_fn=nn.CrossEntropyLoss(), 
-                loss_method=loss_method,
-                #loss_method="average",
-                #loss_method="dynamic_weight_average",
-                #loss_method="automatic_weighting",
-                metric_fn=metric_fn, 
-                num_tasks=num_tasks_, 
-                lr=0.001, 
-                model_state=results_name+"model_"+date, 
-                csv_results_filename=results_name+date, 
-                iterations=iterations, 
-                checkpoint=CHECKPOINT,
-                device=device,
-                in_media_train=in_media_train,
-                #pretrained_model_path="/models/"+path_to_pretrained
-                pretrained_model_path="/models/"+results_name+"model_"+date+".pth"
-            )
-            
-            # for iteration in range(iterations):
-            #     mtl_matl_trainer.trainstep(iteration)
-            #     # if iteration % (50*CHECKPOINT) == 0 and iteration != 0:
-            #     #     mtl_matl_trainer.evaluation(iteration)
-
-            #     if iteration == 10000:
-            #         mtl_matl_trainer.inference()
-            
-            if iterations == 30000:
-                for iteration in range(iterations):
-                    mtl_matl_trainer.trainstep(iteration)
-                    if iteration == 10000 or iteration == 20000:
-                        mtl_matl_trainer.evaluation(iteration)
-            if iterations == 20000:
-                for iteration in range(iterations):
-                    mtl_matl_trainer.trainstep(iteration)
-                    if iteration == 10000:
-                        mtl_matl_trainer.inference()
-            elif iterations == 10000:
-                for iteration in range(iterations):
-                    mtl_matl_trainer.trainstep(iteration)
-            elif iterations == 5000:
-                for iteration in range(iterations):
-                    mtl_matl_trainer.trainstep(iteration)
-            else:
-                print("Do you want to rethink the iterations number? \n Check line 5820")
-            
-            mtl_matl_trainer.inference()
-            if in_media_train == "True" or iterations == 20000:
-                mtl_matl_trainer.get_per_class_acc()
-                if dataset_chooser == "2ARs_2GRs":
-                    mtl_matl_trainer.load_data_n_show_confusion_matrix(class_names_per_tasks=[task_0_names, task_1_names, task_2_names, task_3_names])
-                else:
-                    mtl_matl_trainer.load_data_n_show_confusion_matrix(class_names_per_tasks=[task_0_names, task_1_names])
-        
-        
-        ###___________________________________ Cross Stitch _____________________________________###
-        elif training_multitask_method == "cross_stitch":
-            # Option 1 : inputs : x, task = input
-            CHECKPOINT = 20
-            mtl_cross_stich_trainer = TrainerMTLFullCustomTVT(
-                model=mtl_cross_stich, 
-                mtl_trainloader=mtl_trainloader, 
-                mtl_validloader=mtl_validloader,
-                mtl_testloader=mtl_testloader, 
-                optimizer=torch.optim.Adam, 
-                loss_fn=nn.CrossEntropyLoss(), 
-                loss_method=loss_method,
-                #loss_method="average",
-                #loss_method="dynamic_weight_average",
-                #loss_method="automatic_weighting",
-                metric_fn=metric_fn, 
-                num_tasks=num_tasks_, 
-                lr=0.001, 
-                model_state=results_name+"model_"+date, 
-                csv_results_filename=results_name+date, 
-                iterations=iterations, 
-                checkpoint=CHECKPOINT,
-                device=device,
-                in_media_train=in_media_train,
-                #pretrained_model_path="/models/"+path_to_pretrained
-                pretrained_model_path="/models/"+results_name+"model_"+date+".pth"
-            )
-            
-            # for iteration in range(iterations):
-            #     mtl_cross_stich_trainer.trainstep(iteration)
-            #     # if iteration % (50*CHECKPOINT) == 0 and iteration != 0:
-            #     #     mtl_cross_stich_trainer.evaluation(iteration)
-
-            #     # if iteration == 10000 or iteration == 20000:
-            #     #     #mtl_cross_stich_trainer.evaluation(iteration)
-            #     #     mtl_cross_stich_trainer.inference()
-
-            #     if iteration == 10000:
-            #         #mtl_cross_stich_trainer.evaluation(iteration)
-            #         mtl_cross_stich_trainer.inference()
-            
-            if iterations == 30000:
-                for iteration in range(iterations):
-                    mtl_cross_stich_trainer.trainstep(iteration)
-                    if iteration == 10000 or iteration == 20000:
-                        mtl_cross_stich_trainer.evaluation(iteration)
-            if iterations == 20000:
-                for iteration in range(iterations):
-                    mtl_cross_stich_trainer.trainstep(iteration)
-                    if iteration == 10000:
-                        mtl_cross_stich_trainer.inference()
-            elif iterations == 10000:
-                for iteration in range(iterations):
-                    mtl_cross_stich_trainer.trainstep(iteration)
-            elif iterations == 5000:
-                for iteration in range(iterations):
-                    mtl_cross_stich_trainer.trainstep(iteration)
-            else:
-                print("Do you want to rethink the iterations number? \n Check line 5873")
-                        
-            mtl_cross_stich_trainer.inference()
-            if in_media_train == "True" or iterations == 20000:
-                mtl_cross_stich_trainer.get_per_class_acc()
-                if dataset_chooser == "2ARs_2GRs":
-                    mtl_cross_stich_trainer.load_data_n_show_confusion_matrix(class_names_per_tasks=[task_0_names, task_1_names, task_2_names, task_3_names])
-                else:
-                    mtl_cross_stich_trainer.load_data_n_show_confusion_matrix(class_names_per_tasks=[task_0_names, task_1_names])
-        
-
-            #######################################################################
-            # Option 2 : inputs : {task_id: (x, y)} for task_id in range(num_tasks)
-            # CHECKPOINT = 20
-            # mtl_cross_stich_trainer = TrainerMTLCrossStitchTVT(
-            #     model=mtl_cross_stich, 
-            #     mtl_trainloader=cross_data_mtl_trainloader, 
-            #     mtl_validloader=cross_data_mtl_validloader,
-            #     mtl_testloader=cross_data_mtl_testloader, 
-            #     optimizer=torch.optim.Adam, 
-            #     loss_fn=nn.CrossEntropyLoss(), 
-            #     loss_method="dynamic_weight_average",
-            #     metric_fn=metric_fn, 
-            #     num_tasks=2, 
-            #     lr=0.001, 
-            #     model_state=results_name+"model_"+date, 
-            #     csv_results_filename=results_name+date, 
-            #     iterations=iterations, 
-            #     checkpoint=CHECKPOINT,
-            #     device=device
-            # )
-            
-            # for iteration in range(iterations):
-            #     mtl_cross_stich_trainer.trainstep(iteration)
-            #     if iteration % (50*CHECKPOINT) == 0 and iteration != 0:
-            #         mtl_cross_stich_trainer.evaluation(iteration)
-            
-            # mtl_cross_stich_trainer.inference()
-
-    else:
-        print("Wrong epochs_or_iterations input! Options are: epochs or iterations! \n Check line 3275")
-        sys.exit()
+    else: 
+        print("Wrong input for train_or_results. Options are 'train' or 'results' .")
 
 #################################################################################################################################################
 ###___________________________________________________________ Multimodal training ___________________________________________________________###

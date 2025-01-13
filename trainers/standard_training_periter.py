@@ -78,9 +78,14 @@ class TrainerBaseline:
 
         ## Declare optimizer
         self.lr = lr
-        #self.optimizer = optimizer(self.model.parameters(), lr=self.lr, momentum=0.9, weight_decay=5e-4)           # for SGD
-        self.optimizer = optimizer(model.parameters(), lr=lr, weight_decay=5e-4)                                    # for Adam
-        
+        if (optimizer == 'SGD'): 
+            # 5e-4
+            self.optimizer = torch.optim.SGD(self.model.parameters(), lr=self.lr, momentum=0.9, weight_decay=1e-3)                  # for SGD
+        elif (optimizer == 'Adam'): 
+            self.optimizer = torch.optim.Adam(self.model.parameters(), lr=lr, weight_decay=5e-4)                                    # for Adam
+        else:
+            print("Wrong optimizer")
+
         ## Declare LR scheduler
         self.lr_scheduler = lr_scheduler
         if lr_scheduler == "ReduceLROnPlateau":
