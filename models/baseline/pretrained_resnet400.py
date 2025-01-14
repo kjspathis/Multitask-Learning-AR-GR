@@ -62,7 +62,7 @@ class PreTrainedResNetVideo400(nn.Module):
                 nn.init.normal_(m.weight, 0, 0.01)
                 nn.init.constant_(m.bias, 0)
         
-        #self.print_grad_status() 
+        self.print_grad_status() 
 
     def freeze_layers(self):
         # Freeze all layers before the ft_begin_index

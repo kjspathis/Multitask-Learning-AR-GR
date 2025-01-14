@@ -78,6 +78,7 @@ from models.multitask.cross_stitch.cross_stitch_c3d import CrossStitchC3D
 from models.multitask.cross_stitch.cross_stitch_preresnet_multimodal import CrossStitchPretrainedResNetVideoMultimodal
 from models.multitask.many_task_learning.matl_resnet import MaTLResnet
 from models.multitask.many_task_learning.matl_pretrained_resnet import MaTLPretrainedResnetVideo
+from models.multitask.many_task_learning.matl_pretrained_resnet400 import MaTLPretrainedResNet400
 
 #_____________________________________________ Training Libraries Load ______________________________________________________________#
 from trainers.standard_training import TrainTestLoop, standard_model_training, model_train_val_loop, standard_model_evaluation
@@ -4040,17 +4041,16 @@ elif standard_or_multitask_model == "multitask":
                     print("The total trainable parameters of the ResNet with LWS sharing are: " + str(count_parameters(mtl_lws)))
 
                     #___________________________________________ Task Routing Model ____________________________________________#
-                    # matl_sigma = cross_stitch_sigma
-                    # mtl_matl = MaTLPretrainedResnet400(
-                    #     task_outputs=task_outputs, 
-                    #     sigma=matl_sigma, 
-                    #     device=device,
-                    #     dataset_pretrained_model_chooser=pretrained_or_simple_model,
-                    #     pretrained_model_path=ucf_pretrained_model_path,
-                    #     frames_per_clip=frames_per_clip,
-                    #     num_freeze_layers=frozen_layers   
-                    # )
-                    # print("The total trainable parameters of the ResNet with MaTL sharing are: " + str(count_parameters(mtl_matl)))
+                    matl_sigma = cross_stitch_sigma
+                    mtl_matl = MaTLPretrainedResNet400(
+                        task_outputs=task_outputs, 
+                        sigma=matl_sigma, 
+                        model_depth=model_depth,
+                        pretrained_model_path=pretrained_model_path,
+                        num_freeze_layers=frozen_layers,
+                        device=device  
+                    )
+                    print("The total trainable parameters of the ResNet with MaTL sharing are: " + str(count_parameters(mtl_matl)))
             
                 elif four_or_seven == 700:
                     print("Under Construction... Errors will occur... :)")
@@ -4661,7 +4661,11 @@ elif standard_or_multitask_train == "multitask":
                         if iteration % 1000 == 0:
                             mtl_lws_trainer.save_the_model()
                 else:
-                    print("Do you want to rethink the iterations number? \n Check line 5665")
+                    print("Do you want to rethink the iterations number for the LWS Network training? (iterations",iterations,")")
+                    for iteration in range(iterations):
+                        mtl_lws_trainer.trainstep(iteration)
+                        if iteration % 1000 == 0:
+                            mtl_lws_trainer.save_the_model()
                 
                 mtl_lws_trainer.inference()
                 if in_media_train == "True" or iterations == 20000:
@@ -4718,7 +4722,11 @@ elif standard_or_multitask_train == "multitask":
                         if iteration % 1000 == 0:
                             mtl_lws_trainer.save_the_model()
                 else:
-                    print("Do you want to rethink the iterations number? \n Check line 5702")
+                    print("Do you want to rethink the iterations number for the LWS-MTLoss Network training? (iterations",iterations,")")
+                    for iteration in range(iterations):
+                        mtl_lws_trainer.trainstep(iteration)
+                        if iteration % 1000 == 0:
+                            mtl_lws_trainer.save_the_model()
                 
                 mtl_lws_trainer.inference()
                 if in_media_train == "True" or iterations == 20000:
@@ -4777,7 +4785,11 @@ elif standard_or_multitask_train == "multitask":
                         if iteration % 1000 == 0:
                             mtl_full_trainer.save_the_model()
                 else:
-                    print("Do you want to rethink the iterations number? \n Check line 5767")
+                    print("Do you want to rethink the iterations number for the HPS Network training? (iterations",iterations,")")
+                    for iteration in range(iterations):
+                        mtl_full_trainer.trainstep(iteration)
+                        if iteration % 1000 == 0:
+                            mtl_full_trainer.save_the_model()
                 
                 mtl_full_trainer.inference()
                 if in_media_train == "True" or iterations == 20000:
@@ -4836,7 +4848,11 @@ elif standard_or_multitask_train == "multitask":
                         if iteration % 1000 == 0:
                             mtl_matl_trainer.save_the_model()
                 else:
-                    print("Do you want to rethink the iterations number? \n Check line 5820")
+                    print("Do you want to rethink the iterations number for the MaTL Network training? (iterations",iterations,")")
+                    for iteration in range(iterations):
+                        mtl_matl_trainer.trainstep(iteration)
+                        if iteration % 1000 == 0:
+                            mtl_matl_trainer.save_the_model()
                 
                 mtl_matl_trainer.inference()
                 if in_media_train == "True" or iterations == 20000:
@@ -4892,7 +4908,11 @@ elif standard_or_multitask_train == "multitask":
                         if iteration % 1000 == 0:
                             mtl_cross_stich_trainer.save_the_model()
                 else:
-                    print("Do you want to rethink the iterations number? \n Check line 5873")
+                    print("Do you want to rethink the iterations number for the Cross-Stitch Network training? (iterations",iterations,")")
+                    for iteration in range(iterations):
+                        mtl_cross_stich_trainer.trainstep(iteration)
+                        if iteration % 1000 == 0:
+                            mtl_cross_stich_trainer.save_the_model()
                             
                 mtl_cross_stich_trainer.inference()
                 if in_media_train == "True" or iterations == 20000:

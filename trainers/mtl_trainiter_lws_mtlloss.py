@@ -55,6 +55,7 @@ class TrainerMTLLWSCustomTVT:
             iterations, 
             checkpoint,
             device,
+            lr_scheduler="StepLR",
             in_media_train=False,
             pretrained_model_path=None
         ) -> None:
@@ -133,9 +134,19 @@ class TrainerMTLLWSCustomTVT:
             self.optimizer = torch.optim.Adam(optimizer_params, lr=self.lr, weight_decay=5e-4)                                    # for Adam
         else:
             print("Wrong optimizer")
-            
-        self.total_model_state = "/models/" + model_state + ".pth"   
+        
+        ## Declare LR scheduler
+        self.lr_scheduler = lr_scheduler
+        if lr_scheduler == "ReduceLROnPlateau":
+            self.scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer=self.optimizer, mode='min', factor=0.1, patience=4)
+        elif lr_scheduler == "StepLR":
+            self.scheduler = torch.optim.lr_scheduler.StepLR(optimizer=self.optimizer, step_size=4000, gamma=0.5)  
+        elif lr_scheduler == "MultiStepLR":
+            self.scheduler = torch.optim.lr_scheduler.MultiStepLR(optimizer=self.optimizer, milestones=[10000,30000,70000], gamma=0.1) 
+        else:
+            print("No Scheduler declared")
 
+        self.total_model_state = "/models/" + model_state + ".pth"   
         self.csv_results_filename = csv_results_filename
 
         if not in_media_train:
@@ -173,7 +184,7 @@ class TrainerMTLLWSCustomTVT:
                     next(model_saves_reader)
                     # Iterate through the rows to find the last one
                     for row in model_saves_reader:
-                        last_iteration = row[0]  # Assuming "Iteration" is the first column
+                        last_iteration = int(row[0])  # Assuming "Iteration" is the first column
             except FileNotFoundError:
                 print(f"File not found: {self.track_model_saves}")
             except Exception as e:
@@ -323,6 +334,9 @@ class TrainerMTLLWSCustomTVT:
                 print(150*"~")
             if self.loss_method == "dynamic_weight_average" or self.loss_method == "dwa_lws":
                 self.multitask_loss_calculator.increment_dwa_step()
+
+        if self.lr_scheduler == "StepLR" or self.lr_scheduler == "MultiStepLR":
+            self.scheduler.step()
                 
         return None
      
