@@ -128,6 +128,6 @@ class LWSPretrainedResNet400(nn.Module):
 
         x = self.avgpool(x)
 
-        x = x.view(x.size(0), -1)
+        x = (x[0].view(x[0].size(0), -1), x[1])
         x = self.fc(x)
         return x

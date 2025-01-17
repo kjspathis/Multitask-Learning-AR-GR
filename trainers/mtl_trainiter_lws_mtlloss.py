@@ -55,7 +55,7 @@ class TrainerMTLLWSCustomTVT:
             iterations, 
             checkpoint,
             device,
-            lr_scheduler="StepLR",
+            lr_scheduler="NoLRS",
             in_media_train=False,
             pretrained_model_path=None
         ) -> None:
@@ -129,9 +129,9 @@ class TrainerMTLLWSCustomTVT:
         # self.optimizer = optimizer(params=optimizer_params, lr=lr)
         if (optimizer == 'SGD'): 
             # 5e-4
-            self.optimizer = torch.optim.SGD(optimizer_params, lr=self.lr, momentum=0.9, weight_decay=1e-3)                  # for SGD
+            self.optimizer = torch.optim.SGD(self.model.parameters(), lr=self.sgd_lr, momentum=0.9, weight_decay=1e-3)                       # for SGD
         elif (optimizer == 'Adam'): 
-            self.optimizer = torch.optim.Adam(optimizer_params, lr=self.lr, weight_decay=5e-4)                                    # for Adam
+            self.optimizer = torch.optim.Adam(self.model.parameters(), lr=self.sgd_lr, weight_decay=5e-4)                                    # for Adam
         else:
             print("Wrong optimizer")
         

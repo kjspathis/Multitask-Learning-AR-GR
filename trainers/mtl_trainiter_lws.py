@@ -54,7 +54,7 @@ class TrainerMTLLWSTVT:
             csv_results_filename,
             checkpoint,
             device,
-            lr_scheduler="StepLR",
+            lr_scheduler="NoLRS",
             in_media_train=False,
             pretrained_model_path=None
         ) -> None:

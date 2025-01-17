@@ -43,10 +43,12 @@ from dataloaders.multitask.mtl_nturgbd import seperate_NTURGBD_in_argr_tasks, se
 from models.baseline.basic_c3d import C3DBasic, C3DSimple
 from models.baseline.basic_convlstm import ConvLSTM3DModel
 from models.baseline.basic_resnet import Convolution3D, BasicBlock, Bottleneck, BasicStem, ResNet
+from models.baseline.basic_resnet400 import generate_resnets400
 from models.baseline.basic_resnet700 import generate_model
 from models.baseline.pretrained_resnet import PreTrainedResNetVideo, PreTrainedR3D18, PreTrainedR2Plus1D18
 from models.baseline.pretrained_resnet400 import PreTrainedResNetVideo400
 from models.baseline.pretrained_resnet700 import PreTrainedResNetVideo700
+from models.baseline.resnet_fl3 import PreTrainedResNetVideoFL3
 
 #_____________________________________________ MultiTL Models Libraries Load ______________________________________________________________#
 from models.multitransfer.multitl_resnet import ResNetVideoMultiTransfer
@@ -124,6 +126,7 @@ parser.add_argument('-posm', '--pretrained_or_simple_model', default="simple", t
 parser.add_argument('-tsk', '--task', default=0, type=int, help='choose task')
 parser.add_argument('-ep', '--epochs', default=20, type=int, help='choose the epochs for training')
 parser.add_argument('-lr', '--learning_rate', default=0.01, type=float, help='choose the learning rate for training')
+parser.add_argument('-lrs', '--learning_rate_scheduler', default="NoLRS", type=str, help='choose the learning rate scheduler for training')
 parser.add_argument('-ers', '--early_stopping', default=5, type=int, help='choose the epochs for early stopping')
 parser.add_argument('-itr', '--iterations', default=2000, type=int, help='choose the iterations to check')
 parser.add_argument('-itre', '--iteration_eval', default=20, type=int, help='choose the iteration where the model will be checked')
@@ -160,6 +163,7 @@ pretrained_or_simple_model = args.pretrained_or_simple_model
 task = args.task
 epochs = args.epochs
 lr = args.learning_rate
+lr_scheduler = args.learning_rate_scheduler
 early_stopping = args.early_stopping
 iterations = args.iterations
 iteration_eval = args.iteration_eval
@@ -3586,8 +3590,7 @@ if standard_or_multitask_model == "standard" :
     # Choose pretrained or simple model and which model to use
     if "simple" in pretrained_or_simple_model :
         if "resnet" in model_name:
-            #resnet_18 = generate_model(model_depth=18, num_classes=ucf101_num_classes)
-            if model_name == "resnet_18" :
+            if choose_resnet_architecture == 'r_one':
                 baseline_model = ResNet(
                     block=BasicBlock, 
                     conv_makers=[Convolution3D] * 4, 
@@ -3596,13 +3599,29 @@ if standard_or_multitask_model == "standard" :
                     num_classes=num_classes
                 )
                 print("The total trainable parameters of the simple ResNet are: " + str(count_parameters(baseline_model)))
-            else: 
-                model_depth = int(model_name.split("_")[1])
-                baseline_model = generate_model(
-                    model_depth=model_depth, 
-                    num_classes=num_classes
-                )
-                print("The total trainable parameters of the simple ResNet with depth " + str(model_depth) + " are: " + str(count_parameters(baseline_model)))
+            elif choose_resnet_architecture == 'r_two':
+                if four_or_seven == 400:
+                    model_depth = int(model_name.split("_")[1])
+                    baseline_model = generate_resnets400(
+                        model_depth=model_depth, 
+                        num_classes=num_classes,
+                        device=device
+                    )
+                    print("The total trainable parameters of the simple ResNet with depth " + str(model_depth) + " are: " + str(count_parameters(baseline_model)))
+                elif four_or_seven == 700:
+                    model_depth = int(model_name.split("_")[1])
+                    baseline_model = generate_model(
+                        model_depth=model_depth, 
+                        num_classes=num_classes
+                    )
+                    print("The total trainable parameters of the simple ResNet with depth " + str(model_depth) + " are: " + str(count_parameters(baseline_model)))
+        
+                else:
+                    print("Wrong input for four_or_seven. Options are 400 or 700")
+            
+            else:
+                print("Wrong input for 'choose_resnet_architecture'. Options are r_one, r_two")
+                
         elif model_name == "c3d":
             # baseline_model = C3DBasic(
             #     in_channels=3,
@@ -3661,6 +3680,18 @@ if standard_or_multitask_model == "standard" :
                 else:
                     print("Wrong input for 'four_or_seven'. Options are 400 or 700")
 
+            elif choose_resnet_architecture == 'r_three':
+                print("under construction")
+                model_depth = int(model_name.split("_")[1])
+                pretrained_model_path = "/gpu-data/pretrained_models/resnet-" + str(model_depth) + "-kinetics.pth"
+                baseline_model = PreTrainedResNetVideoFL3(
+                    num_classes=num_classes, 
+                    model_depth=model_depth,
+                    pretrained_model_path=pretrained_model_path,
+                    num_freeze_layers=frozen_layers,
+                    device=device
+                )
+                print("The total trainable parameters of the simple ResNet with depth " + str(model_depth) + " are: " + str(count_parameters(baseline_model)))
             else:
                 print("Wrong input for 'choose_resnet_architecture'. Options are r_one, r_two")
    
@@ -4337,7 +4368,7 @@ if standard_or_multitask_train == "standard" :
                 optimizer=optimizer, 
                 criterion=nn.CrossEntropyLoss(),
                 lr=lr, 
-                lr_scheduler="NoScheduler",
+                lr_scheduler=lr_scheduler,
                 model_state=results_name+"model_"+date, 
                 csv_results_filename=results_name+date,
                 model_name=results_name,
@@ -4482,7 +4513,7 @@ elif standard_or_multitask_train == "multistep_tl" :
             optimizer=torch.optim.Adam, 
             criterion=nn.CrossEntropyLoss(),
             lr=lr, 
-            lr_scheduler="NoScheduler",
+            lr_scheduler=lr_scheduler,
             model_state="pretrained_models/"+results_name+"model_"+date, 
             csv_results_filename=results_name+date,
             model_name=results_name,
@@ -4635,6 +4666,7 @@ elif standard_or_multitask_train == "multitask":
                     csv_results_filename=results_name+date,
                     checkpoint=CHECKPOINT,
                     device=device,
+                    lr_scheduler=lr_scheduler,
                     in_media_train=in_media_train,
                     pretrained_model_path="/models/"+results_name+"model_"+date+".pth"
                 )
@@ -4653,18 +4685,18 @@ elif standard_or_multitask_train == "multitask":
                 elif iterations == 10000:
                     for iteration in range(iterations):
                         mtl_lws_trainer.trainstep(iteration)
-                        if iteration % 1000 == 0:
+                        if iteration % 1000 == 0 and iteration != 0:
                             mtl_lws_trainer.save_the_model()
                 elif iterations == 5000:
                     for iteration in range(iterations):
                         mtl_lws_trainer.trainstep(iteration)
-                        if iteration % 1000 == 0:
+                        if iteration % 1000 == 0 and iteration != 0:
                             mtl_lws_trainer.save_the_model()
                 else:
                     print("Do you want to rethink the iterations number for the LWS Network training? (iterations",iterations,")")
                     for iteration in range(iterations):
                         mtl_lws_trainer.trainstep(iteration)
-                        if iteration % 1000 == 0:
+                        if iteration % 1000 == 0 and iteration != 0:
                             mtl_lws_trainer.save_the_model()
                 
                 mtl_lws_trainer.inference()
@@ -4697,6 +4729,7 @@ elif standard_or_multitask_train == "multitask":
                     iterations=iterations, 
                     checkpoint=CHECKPOINT,
                     device=device,
+                    lr_scheduler=lr_scheduler,
                     in_media_train=in_media_train,
                     pretrained_model_path="/models/"+results_name+"model_"+date+".pth"
                 )
@@ -4714,18 +4747,18 @@ elif standard_or_multitask_train == "multitask":
                 elif iterations == 10000:
                     for iteration in range(iterations):
                         mtl_lws_trainer.trainstep(iteration)
-                        if iteration % 1000 == 0:
+                        if iteration % 1000 == 0 and iteration != 0:
                             mtl_lws_trainer.save_the_model()
                 elif iterations == 5000:
                     for iteration in range(iterations):
                         mtl_lws_trainer.trainstep(iteration)
-                        if iteration % 1000 == 0:
+                        if iteration % 1000 == 0 and iteration != 0:
                             mtl_lws_trainer.save_the_model()
                 else:
                     print("Do you want to rethink the iterations number for the LWS-MTLoss Network training? (iterations",iterations,")")
                     for iteration in range(iterations):
                         mtl_lws_trainer.trainstep(iteration)
-                        if iteration % 1000 == 0:
+                        if iteration % 1000 == 0 and iteration != 0:
                             mtl_lws_trainer.save_the_model()
                 
                 mtl_lws_trainer.inference()
@@ -4756,6 +4789,7 @@ elif standard_or_multitask_train == "multitask":
                     iterations=iterations, 
                     checkpoint=CHECKPOINT,
                     device=device,
+                    lr_scheduler=lr_scheduler,
                     in_media_train=in_media_train,
                     pretrained_model_path="/models/"+results_name+"model_"+date+".pth"
                 )
@@ -4763,32 +4797,32 @@ elif standard_or_multitask_train == "multitask":
                 if iterations == 30000:
                     for iteration in range(iterations):
                         mtl_full_trainer.trainstep(iteration)
-                        if iteration % 1000 == 0:
+                        if iteration % 1000 == 0 and iteration != 0:
                             mtl_full_trainer.save_the_model()
                         if iteration == 10000 or iteration == 20000:
                             mtl_full_trainer.evaluation(iteration)
                 if iterations == 20000:
                     for iteration in range(iterations):
                         mtl_full_trainer.trainstep(iteration)
-                        if iteration % 1000 == 0:
+                        if iteration % 1000 == 0 and iteration != 0:
                             mtl_full_trainer.save_the_model()
                         if iteration == 10000:
                             mtl_full_trainer.inference()
                 elif iterations == 10000:
                     for iteration in range(iterations):
                         mtl_full_trainer.trainstep(iteration)
-                        if iteration % 1000 == 0:
+                        if iteration % 1000 == 0 and iteration != 0:
                             mtl_full_trainer.save_the_model()
                 elif iterations == 5000:
                     for iteration in range(iterations):
                         mtl_full_trainer.trainstep(iteration)
-                        if iteration % 1000 == 0:
+                        if iteration % 1000 == 0 and iteration != 0:
                             mtl_full_trainer.save_the_model()
                 else:
                     print("Do you want to rethink the iterations number for the HPS Network training? (iterations",iterations,")")
                     for iteration in range(iterations):
                         mtl_full_trainer.trainstep(iteration)
-                        if iteration % 1000 == 0:
+                        if iteration % 1000 == 0 and iteration != 0:
                             mtl_full_trainer.save_the_model()
                 
                 mtl_full_trainer.inference()
@@ -4819,6 +4853,7 @@ elif standard_or_multitask_train == "multitask":
                     iterations=iterations, 
                     checkpoint=CHECKPOINT,
                     device=device,
+                    lr_scheduler=lr_scheduler,
                     in_media_train=in_media_train,
                     pretrained_model_path="/models/"+results_name+"model_"+date+".pth"
                 )
@@ -4826,32 +4861,32 @@ elif standard_or_multitask_train == "multitask":
                 if iterations == 30000:
                     for iteration in range(iterations):
                         mtl_matl_trainer.trainstep(iteration)
-                        if iteration % 1000 == 0:
+                        if iteration % 1000 == 0 and iteration != 0:
                             mtl_matl_trainer.save_the_model()
                         if iteration == 10000 or iteration == 20000:
                             mtl_matl_trainer.evaluation(iteration)
                 if iterations == 20000:
                     for iteration in range(iterations):
                         mtl_matl_trainer.trainstep(iteration)
-                        if iteration % 1000 == 0:
+                        if iteration % 1000 == 0 and iteration != 0:
                             mtl_matl_trainer.save_the_model()
                         if iteration == 10000:
                             mtl_matl_trainer.inference()
                 elif iterations == 10000:
                     for iteration in range(iterations):
                         mtl_matl_trainer.trainstep(iteration)
-                        if iteration % 1000 == 0:
+                        if iteration % 1000 == 0 and iteration != 0:
                             mtl_matl_trainer.save_the_model()
                 elif iterations == 5000:
                     for iteration in range(iterations):
                         mtl_matl_trainer.trainstep(iteration)
-                        if iteration % 1000 == 0:
+                        if iteration % 1000 == 0 and iteration != 0:
                             mtl_matl_trainer.save_the_model()
                 else:
                     print("Do you want to rethink the iterations number for the MaTL Network training? (iterations",iterations,")")
                     for iteration in range(iterations):
                         mtl_matl_trainer.trainstep(iteration)
-                        if iteration % 1000 == 0:
+                        if iteration % 1000 == 0 and iteration != 0:
                             mtl_matl_trainer.save_the_model()
                 
                 mtl_matl_trainer.inference()
@@ -4883,6 +4918,7 @@ elif standard_or_multitask_train == "multitask":
                     iterations=iterations, 
                     checkpoint=CHECKPOINT,
                     device=device,
+                    lr_scheduler=lr_scheduler,
                     in_media_train=in_media_train,
                     pretrained_model_path="/models/"+results_name+"model_"+date+".pth"
                 )
@@ -4900,18 +4936,18 @@ elif standard_or_multitask_train == "multitask":
                 elif iterations == 10000:
                     for iteration in range(iterations):
                         mtl_cross_stich_trainer.trainstep(iteration)
-                        if iteration % 1000 == 0:
+                        if iteration % 1000 == 0 and iteration != 0:
                             mtl_cross_stich_trainer.save_the_model()
                 elif iterations == 5000:
                     for iteration in range(iterations):
                         mtl_cross_stich_trainer.trainstep(iteration)
-                        if iteration % 1000 == 0:
+                        if iteration % 1000 == 0 and iteration != 0:
                             mtl_cross_stich_trainer.save_the_model()
                 else:
                     print("Do you want to rethink the iterations number for the Cross-Stitch Network training? (iterations",iterations,")")
                     for iteration in range(iterations):
                         mtl_cross_stich_trainer.trainstep(iteration)
-                        if iteration % 1000 == 0:
+                        if iteration % 1000 == 0 and iteration != 0:
                             mtl_cross_stich_trainer.save_the_model()
                             
                 mtl_cross_stich_trainer.inference()

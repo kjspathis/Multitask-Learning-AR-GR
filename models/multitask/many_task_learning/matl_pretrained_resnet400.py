@@ -138,6 +138,7 @@ class MaTLPretrainedResNet400(nn.Module):
         self.num_freeze_layers = num_freeze_layers
         self.sigma = sigma
         self.device = device
+        self.inplanes = 128
         
         resnet_shortcut = 'A'
         if model_depth == 18:

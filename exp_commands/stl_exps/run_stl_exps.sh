@@ -12,9 +12,9 @@ python3 main.py --dataset "IsoGD_rgb" -fos 400 -cra "r_two" -opt "SGD" --split "
 
 #python3 main.py --dataset "NVGesture_rgb" -fos 400 -cra "r_two" -opt "SGD" --split "train_val_test" --device "0" --date "0113_bs8_it20_ttpre" --standard_or_multitask_train "standard" --standard_or_multitask_model "standard" -mn "resnet_18" --pretrained_or_simple_model "pretrained_Kinetics_r3d18" -lr 0.001 -itr 20000 -eoi "iterations" -fl 3
 #14
-python3 main.py --dataset "NTURGBD_ar" -fos 400 -cra "r_two" -opt "SGD" --split "train_val_test" --device "0" --date "0114_bs8_it20_ttpre" --standard_or_multitask_train "standard" --standard_or_multitask_model "standard" -mn "resnet_18" --pretrained_or_simple_model "pretrained_Kinetics_r3d18" -lr 0.001 -itr 20000 -eoi "iterations" -fl 3
+#python3 main.py --dataset "NTURGBD_ar" -fos 400 -cra "r_two" -opt "SGD" --split "train_val_test" --device "0" --date "0114_bs8_it20_ttpre" --standard_or_multitask_train "standard" --standard_or_multitask_model "standard" -mn "resnet_18" --pretrained_or_simple_model "pretrained_Kinetics_r3d18" -lr 0.001 -itr 20000 -eoi "iterations" -fl 3
 #14
-python3 main.py --dataset "NTURGBD_gr_IsoGD_rgb" -fos 400 -cra "r_two" -opt "SGD" --split "train_val_test" --device "0" --date "0114_bs8_it20_ttpre" --standard_or_multitask_train "standard" --standard_or_multitask_model "standard" -mn "resnet_18" --pretrained_or_simple_model "pretrained_Kinetics_r3d18" -lr 0.001 -itr 20000 -eoi "iterations" -fl 3
+#python3 main.py --dataset "NTURGBD_gr_IsoGD_rgb" -fos 400 -cra "r_two" -opt "SGD" --split "train_val_test" --device "0" --date "0114_bs8_it20_ttpre" --standard_or_multitask_train "standard" --standard_or_multitask_model "standard" -mn "resnet_18" --pretrained_or_simple_model "pretrained_Kinetics_r3d18" -lr 0.001 -itr 20000 -eoi "iterations" -fl 3
 
 python3 main.py --dataset "NTURGBD_gr_NVGesture_rgb" -fos 400 -cra "r_two" -opt "SGD" --split "train_val_test" --device "0" --date "0115_bs8_it20_ttpre" --standard_or_multitask_train "standard" --standard_or_multitask_model "standard" -mn "resnet_18" --pretrained_or_simple_model "pretrained_Kinetics_r3d18" -lr 0.001 -itr 20000 -eoi "iterations" -fl 3
 
@@ -25,15 +25,20 @@ python3 main.py --dataset "IsoGD_rgb" -fos 400 -cra "r_two" -opt "SGD" --split "
 
 #python3 main.py --dataset "NVGesture_rgb" -fos 400 -cra "r_two" -opt "SGD" --split "train_val_test" --device "0" --date "0113_bs8_it20_ttpre" --standard_or_multitask_train "standard" --standard_or_multitask_model "standard" -mn "resnet_34" --pretrained_or_simple_model "pretrained_Kinetics_r3d34" -lr 0.001 -itr 20000 -eoi "iterations" -fl 3
 #14
-python3 main.py --dataset "NTURGBD_ar" -fos 400 -cra "r_two" -opt "SGD" --split "train_val_test" --device "0" --date "0114_bs8_it20_ttpre" --standard_or_multitask_train "standard" --standard_or_multitask_model "standard" -mn "resnet_34" --pretrained_or_simple_model "pretrained_Kinetics_r3d34" -lr 0.001 -itr 20000 -eoi "iterations" -fl 3
+#python3 main.py --dataset "NTURGBD_ar" -fos 400 -cra "r_two" -opt "SGD" --split "train_val_test" --device "0" --date "0114_bs8_it20_ttpre" --standard_or_multitask_train "standard" --standard_or_multitask_model "standard" -mn "resnet_34" --pretrained_or_simple_model "pretrained_Kinetics_r3d34" -lr 0.001 -itr 20000 -eoi "iterations" -fl 3
 #14
-python3 main.py --dataset "NTURGBD_gr_IsoGD_rgb" -fos 400 -cra "r_two" -opt "SGD" --split "train_val_test" --device "0" --date "0114_bs8_it20_ttpre" --standard_or_multitask_train "standard" --standard_or_multitask_model "standard" -mn "resnet_34" --pretrained_or_simple_model "pretrained_Kinetics_r3d34" -lr 0.001 -itr 20000 -eoi "iterations" -fl 3
+#python3 main.py --dataset "NTURGBD_gr_IsoGD_rgb" -fos 400 -cra "r_two" -opt "SGD" --split "train_val_test" --device "0" --date "0114_bs8_it20_ttpre" --standard_or_multitask_train "standard" --standard_or_multitask_model "standard" -mn "resnet_34" --pretrained_or_simple_model "pretrained_Kinetics_r3d34" -lr 0.001 -itr 20000 -eoi "iterations" -fl 3
 
 python3 main.py --dataset "NTURGBD_gr_NVGesture_rgb" -fos 400 -cra "r_two" -opt "SGD" --split "train_val_test" --device "0" --date "0115_bs8_it20_ttpre" --standard_or_multitask_train "standard" --standard_or_multitask_model "standard" -mn "resnet_34" --pretrained_or_simple_model "pretrained_Kinetics_r3d34" -lr 0.001 -itr 20000 -eoi "iterations" -fl 3
 
 ################################################################################
 ###                            Argument Explaination                         ###
 ################################################################################
+
+python3 main.py --dataset "UCF101" -fos 400 -cra "r_three" -opt "SGD" --split "train_val_test" --device "0" --date "0116_bs8_it20_ttpre" --standard_or_multitask_train "standard" --standard_or_multitask_model "standard" -mn "resnet_18" --pretrained_or_simple_model "pretrained_Kinetics_r3d18" -lr 0.001 -itr 20000 -eoi "iterations" -fl 3
+
+python3 main.py --dataset "UCF101" -fos 400 -cra "r_two" -opt "SGD" --split "train_val_test" --device "1" --date "0117_bs8_it20_ttpre" --standard_or_multitask_train "standard" --standard_or_multitask_model "standard" -mn "resnet_18" --pretrained_or_simple_model "simple" -lr 0.001 -itr 100000 -eoi "iterations" -fl 3
+
 
 '-bs','--batch_size' (int) : default=8, help='choose the batch size'
 '-fpc','--frames_per_clip' (int) : default=32, help='choose the frames per video clip'
