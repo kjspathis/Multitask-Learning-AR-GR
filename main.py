@@ -40,7 +40,7 @@ from dataloaders.multitask.mtl_isogd_dataset import isogd_seperate_in_tasks_cust
 from dataloaders.multitask.mtl_nturgbd import seperate_NTURGBD_in_argr_tasks, seperate_NTURGBD_in_ar_subtasks, nturgbd_get_all_task_sets
 
 #_____________________________________________ Models Libraries Load ______________________________________________________________#
-from models.baseline.basic_c3d import C3DBasic, C3DSimple
+from models.baseline.basic_c3d import C3D
 from models.baseline.basic_convlstm import ConvLSTM3DModel
 from models.baseline.basic_resnet import Convolution3D, BasicBlock, Bottleneck, BasicStem, ResNet
 from models.baseline.basic_resnet400 import generate_resnets400
@@ -48,7 +48,7 @@ from models.baseline.basic_resnet700 import generate_model
 from models.baseline.pretrained_resnet import PreTrainedResNetVideo, PreTrainedR3D18, PreTrainedR2Plus1D18
 from models.baseline.pretrained_resnet400 import PreTrainedResNetVideo400
 from models.baseline.pretrained_resnet700 import PreTrainedResNetVideo700
-from models.baseline.resnet_fl3 import PreTrainedResNetVideoFL3
+from models.baseline.pretrained_resnet400fl3 import PreTrainedResNetVideo400FL3
 
 #_____________________________________________ MultiTL Models Libraries Load ______________________________________________________________#
 from models.multitransfer.multitl_resnet import ResNetVideoMultiTransfer
@@ -66,21 +66,25 @@ from models.multimodal.multimodal_preresnet700 import PreTrainedResNetVideoMulti
 from models.multitask.learned_weight_sharing.lws_resnet import LearnedSharingResNet, FullSharingResNet
 from models.multitask.learned_weight_sharing.lws_pretrained_resnet import PreTrainedR3D18LWS
 from models.multitask.learned_weight_sharing.lws_pretrained_resnet400 import LWSPretrainedResNet400
+from models.multitask.learned_weight_sharing.lws_pretrained_resnet400fl3 import LWSPretrainedResNet400FL3
 from models.multitask.learned_weight_sharing.lws_convlstm import ConvLSTM3DMultitaskLWS
 from models.multitask.learned_weight_sharing.lws_c3d import C3DLWS
 from models.multitask.learned_weight_sharing.lws_preresnet_multimodal import PreTrainedR3D18LWS_Multimodal
 from models.multitask.hard_parameter_sharing.hard_parameter_sharing import HardParameterSharingMTLModel, HPSResNet, HPSPretrainedResNet, HPSConvLSTM3D, HPSC3D, HPSPretrainedResNetMultimodal
 from models.multitask.hard_parameter_sharing.hps400 import HPSPretrainedResNet400
+from models.multitask.hard_parameter_sharing.hps400fl3 import HPSPretrainedResNet400FL3
 from models.multitask.hard_parameter_sharing.hps700 import HPSPretrainedResNet700
 from models.multitask.cross_stitch.cross_stitch_resnet import CrossStitchResNetVideo
 from models.multitask.cross_stitch.cross_stitch_pretrained_resnet import CrossStitchPretrainedResNetVideo
 from models.multitask.cross_stitch.cross_stitch_pretrained_resnet400 import CrossStitchPretrainedResNet400
+from models.multitask.cross_stitch.cross_stitch_pretrained_resnet400fl3 import CrossStitchPretrainedResNet400FL3
 from models.multitask.cross_stitch.cross_stitch_convlstm import CrossStitchConvLSTM3DModel
 from models.multitask.cross_stitch.cross_stitch_c3d import CrossStitchC3D
 from models.multitask.cross_stitch.cross_stitch_preresnet_multimodal import CrossStitchPretrainedResNetVideoMultimodal
 from models.multitask.many_task_learning.matl_resnet import MaTLResnet
 from models.multitask.many_task_learning.matl_pretrained_resnet import MaTLPretrainedResnetVideo
 from models.multitask.many_task_learning.matl_pretrained_resnet400 import MaTLPretrainedResNet400
+from models.multitask.many_task_learning.matl_pretrained_resnet400fl3 import MaTLPretrainedResNet400FL3
 
 #_____________________________________________ Training Libraries Load ______________________________________________________________#
 from trainers.standard_training import TrainTestLoop, standard_model_training, model_train_val_loop, standard_model_evaluation
@@ -3627,7 +3631,7 @@ if standard_or_multitask_model == "standard" :
             #     in_channels=3,
             #     num_classes=ucf101_num_classes
             # )
-            baseline_model = C3DSimple(
+            baseline_model = C3D(
                 in_channels=3,
                 num_classes=num_classes
             )
@@ -3681,10 +3685,9 @@ if standard_or_multitask_model == "standard" :
                     print("Wrong input for 'four_or_seven'. Options are 400 or 700")
 
             elif choose_resnet_architecture == 'r_three':
-                print("under construction")
                 model_depth = int(model_name.split("_")[1])
                 pretrained_model_path = "/gpu-data/pretrained_models/resnet-" + str(model_depth) + "-kinetics.pth"
-                baseline_model = PreTrainedResNetVideoFL3(
+                baseline_model = PreTrainedResNetVideo400FL3(
                     num_classes=num_classes, 
                     model_depth=model_depth,
                     pretrained_model_path=pretrained_model_path,
@@ -3773,7 +3776,7 @@ elif standard_or_multitask_model == "multistep_tl" :
             #     in_channels=3,
             #     num_classes=ucf101_num_classes
             # )
-            baseline_model = C3DSimple(
+            baseline_model = C3D(
                 in_channels=3,
                 num_classes=num_classes
             )
@@ -4018,13 +4021,12 @@ elif standard_or_multitask_model == "multitask":
                 print("The total trainable parameters of the ResNet with Cross-Stitch sharing are: " + str(count_parameters(mtl_cross_stich)))
 
                 #___________________________________________ Task Routing Model ____________________________________________#
+                matl_sigma = cross_stitch_sigma
                 mtl_matl = MaTLPretrainedResnetVideo(
                     task_outputs=task_outputs, 
-                    sigma=0.6, 
+                    sigma=matl_sigma, 
                     device=device,
                     dataset_pretrained_model_chooser=pretrained_or_simple_model,
-                    pretrained_model_path=ucf_pretrained_model_path,
-                    frames_per_clip=frames_per_clip,
                     num_freeze_layers=frozen_layers   
                 )
                 print("The total trainable parameters of the ResNet with MaTL sharing are: " + str(count_parameters(mtl_matl)))
@@ -4102,6 +4104,59 @@ elif standard_or_multitask_model == "multitask":
                 else:
                     print("Wrong input for four_or_seven. Options are 400 or 700")
             
+            elif choose_resnet_architecture == 'r_three':
+                #____________________________________________ Full Sharing Model ____________________________________________#
+                    model_depth = int(model_name.split("_")[1])
+                    pretrained_model_path = "/gpu-data/pretrained_models/resnet-"+str(model_depth)+"-kinetics.pth"
+                    mtl_full = HPSPretrainedResNet400FL3(
+                        task_outputs=task_outputs,
+                        model_depth=model_depth,
+                        pretrained_model_path=pretrained_model_path,
+                        device=device,
+                        num_freeze_layers=frozen_layers
+                    )
+                    print("The total trainable parameters of the ResNet with Full sharing are: " + str(count_parameters(mtl_full)))
+                
+                    #_______________________________________ Soft Parameter Sharing Model ______________________________________#
+                    alpha_same_ = cross_stitch_sigma
+                    alpha_diff_ = 1.0 - cross_stitch_sigma
+                    model_depth = int(model_name.split("_")[1])
+                    pretrained_model_path = "/gpu-data/pretrained_models/resnet-"+str(model_depth)+"-kinetics.pth"
+                    mtl_cross_stich = CrossStitchPretrainedResNet400FL3(
+                        task_outputs=task_outputs, 
+                        alpha_same=alpha_same_, 
+                        alpha_diff=alpha_diff_,
+                        model_depth=model_depth,
+                        pretrained_model_path=pretrained_model_path,
+                        num_freeze_layers=frozen_layers,
+                        device=device
+                    )
+                    print("The total trainable parameters of the ResNet with Cross-Stitch sharing are: " + str(count_parameters(mtl_cross_stich)))
+                    
+                    #____________________________________________ LWS Sharing Model ____________________________________________#
+                    model_depth = int(model_name.split("_")[1])
+                    pretrained_model_path = "/gpu-data/pretrained_models/resnet-"+str(model_depth)+"-kinetics.pth"
+                    mtl_lws = LWSPretrainedResNet400FL3(
+                        task_outputs=task_outputs, 
+                        model_depth=model_depth,
+                        pretrained_model_path=pretrained_model_path,
+                        num_freeze_layers=frozen_layers,
+                        device=device
+                    )
+                    print("The total trainable parameters of the ResNet with LWS sharing are: " + str(count_parameters(mtl_lws)))
+
+                    #___________________________________________ Task Routing Model ____________________________________________#
+                    matl_sigma = cross_stitch_sigma
+                    mtl_matl = MaTLPretrainedResNet400FL3(
+                        task_outputs=task_outputs, 
+                        sigma=matl_sigma, 
+                        model_depth=model_depth,
+                        pretrained_model_path=pretrained_model_path,
+                        num_freeze_layers=frozen_layers,
+                        device=device  
+                    )
+                    print("The total trainable parameters of the ResNet with MaTL sharing are: " + str(count_parameters(mtl_matl)))
+
             else:
                 print("Wrong input for 'choose_resnet_architecture'. Options are r_one, r_two")
    
@@ -4694,9 +4749,12 @@ elif standard_or_multitask_train == "multitask":
                             mtl_lws_trainer.save_the_model()
                 else:
                     print("Do you want to rethink the iterations number for the LWS Network training? (iterations",iterations,")")
+                    last_iteration = iterations - 1
                     for iteration in range(iterations):
                         mtl_lws_trainer.trainstep(iteration)
                         if iteration % 1000 == 0 and iteration != 0:
+                            mtl_lws_trainer.save_the_model()
+                        if iteration == last_iteration:
                             mtl_lws_trainer.save_the_model()
                 
                 mtl_lws_trainer.inference()
@@ -4756,9 +4814,12 @@ elif standard_or_multitask_train == "multitask":
                             mtl_lws_trainer.save_the_model()
                 else:
                     print("Do you want to rethink the iterations number for the LWS-MTLoss Network training? (iterations",iterations,")")
+                    last_iteration = iterations - 1
                     for iteration in range(iterations):
                         mtl_lws_trainer.trainstep(iteration)
                         if iteration % 1000 == 0 and iteration != 0:
+                            mtl_lws_trainer.save_the_model()
+                        if iteration == last_iteration:
                             mtl_lws_trainer.save_the_model()
                 
                 mtl_lws_trainer.inference()
@@ -4820,9 +4881,12 @@ elif standard_or_multitask_train == "multitask":
                             mtl_full_trainer.save_the_model()
                 else:
                     print("Do you want to rethink the iterations number for the HPS Network training? (iterations",iterations,")")
+                    last_iteration = iterations - 1
                     for iteration in range(iterations):
                         mtl_full_trainer.trainstep(iteration)
                         if iteration % 1000 == 0 and iteration != 0:
+                            mtl_full_trainer.save_the_model()
+                        if iteration == last_iteration: 
                             mtl_full_trainer.save_the_model()
                 
                 mtl_full_trainer.inference()
@@ -4884,9 +4948,12 @@ elif standard_or_multitask_train == "multitask":
                             mtl_matl_trainer.save_the_model()
                 else:
                     print("Do you want to rethink the iterations number for the MaTL Network training? (iterations",iterations,")")
+                    last_iteration = iterations - 1
                     for iteration in range(iterations):
                         mtl_matl_trainer.trainstep(iteration)
                         if iteration % 1000 == 0 and iteration != 0:
+                            mtl_matl_trainer.save_the_model()
+                        if iteration == last_iteration:
                             mtl_matl_trainer.save_the_model()
                 
                 mtl_matl_trainer.inference()
@@ -4945,9 +5012,12 @@ elif standard_or_multitask_train == "multitask":
                             mtl_cross_stich_trainer.save_the_model()
                 else:
                     print("Do you want to rethink the iterations number for the Cross-Stitch Network training? (iterations",iterations,")")
+                    last_iteration = iterations - 1
                     for iteration in range(iterations):
                         mtl_cross_stich_trainer.trainstep(iteration)
                         if iteration % 1000 == 0 and iteration != 0:
+                            mtl_cross_stich_trainer.save_the_model()
+                        if iteration == last_iteration: 
                             mtl_cross_stich_trainer.save_the_model()
                             
                 mtl_cross_stich_trainer.inference()

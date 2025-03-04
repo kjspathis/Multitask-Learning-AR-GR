@@ -96,7 +96,7 @@ class LWSPretrainedResNet400(nn.Module):
         self.flatten = IgnoreTaskRouting(wrapped=Flatten())
         self.fc = StaticTaskRouting(self.num_tasks, all_fc)
 
-        #self.print_grad_status() 
+        self.print_grad_status() 
 
     def freeze_layers(self, model):
         # Freeze all layers before the ft_begin_index
@@ -112,7 +112,7 @@ class LWSPretrainedResNet400(nn.Module):
 
     def print_grad_status(self):
         print("\nLayer-wise grad status:")
-        for name, param in self.model.named_parameters():
+        for name, param in self.named_parameters():
             print(f"{name}: requires_grad={param.requires_grad}")
 
     def forward(self, x):

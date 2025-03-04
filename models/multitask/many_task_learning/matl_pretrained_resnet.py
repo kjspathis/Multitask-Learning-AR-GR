@@ -16,7 +16,6 @@ class TaskRouter(nn.Module):
             num_tasks,
             num_channels,
             sigma, 
-            frames_per_clip,
             device
         ):
         super(TaskRouter, self).__init__()
@@ -25,7 +24,6 @@ class TaskRouter(nn.Module):
         self.num_channels = num_channels
         self.sigma = sigma
         #self.sigma = nn.Parameter(torch.tensor([sigma], dtype=torch.float32))
-        self.frames_per_clip = frames_per_clip
         self.device = device
         self.convs_to_keep = int(self.sigma*self.num_channels)
     
@@ -50,7 +48,9 @@ class TaskRouter(nn.Module):
         #mask = torch.index_select(input=self._unit_mapping, dim=0, index=(torch.ones(batch_size)*task).long())
         
         mask = mask.unsqueeze(2).unsqueeze(3).unsqueeze(4)
-        x = torch.mul(input=x.data, other=mask)
+        #x = torch.mul(input=x.data, other=mask)
+        x.data.mul_(mask)
+
         #x = (x, task)
         return x
 
@@ -193,15 +193,6 @@ class ResNet(nn.Module):
 
 #######################################################################################################################################################
 #######################################################################################################################################################
-class TaskSequential(nn.Module):
-    def __init__(self, *args):
-        super(TaskSequential, self).__init__()
-        self.module_list = nn.ModuleList(args)
-
-    def forward(self, x, task):
-        for module in self.module_list:
-            x = module(x, task)
-        return x
     
 class TaskRoutingBlock(nn.Module):
     expansion = 1
@@ -221,31 +212,33 @@ class TaskRoutingBlock(nn.Module):
         
         self.conv1 = conv_builder(in_planes=in_planes, mid_planes=mid_planes, out_planes=out_planes, stride=stride)
         self.bn1 = nn.BatchNorm3d(out_planes)
-        self.task_router1 = TaskRouter(num_tasks=num_tasks, num_channels=out_planes, sigma=sigma, frames_per_clip=32, device=device)
+        self.trl1 = TaskRouter(num_tasks=num_tasks, num_channels=out_planes, sigma=sigma, device=device)
          
         self.conv2 = conv_builder(in_planes=out_planes, mid_planes=mid_planes, out_planes=out_planes, stride=stride)
         self.bn2 = nn.BatchNorm3d(out_planes)
-        self.task_router2 = TaskRouter(num_tasks=num_tasks, num_channels=out_planes, sigma=sigma, frames_per_clip=32, device=device)
+        self.trl2 = TaskRouter(num_tasks=num_tasks, num_channels=out_planes, sigma=sigma, device=device)
         
         self.relu = nn.ReLU(inplace=True)
         self.downsample = downsample
         self.stride = stride
 
-    def forward(self, x: torch.Tensor, task: int) -> torch.Tensor:
+    def forward(self, x: List[torch.Tensor]) -> torch.Tensor:
+        x, task = x
         residual = x
         out = self.conv1(x)
         out = self.bn1(out)
-        out = self.task_router1((out, task))
+        out = self.trl1((out, task))
         out = self.relu(out)
         out = self.conv2(out)
         out = self.bn2(out)
-        out = self.task_router2((out, task))
+        out = self.trl2((out, task))
         if self.downsample is not None:
             residual = self.downsample(x)
         out += residual
         out = self.relu(out)
+        out = (out, task)
         return out
-    
+
 class MaTLPretrainedResnetVideo(nn.Module):
     def __init__(
             self,
@@ -253,8 +246,6 @@ class MaTLPretrainedResnetVideo(nn.Module):
             sigma: float,
             device: torch.device,
             dataset_pretrained_model_chooser: str,
-            pretrained_model_path: str,
-            frames_per_clip: int=32,
             num_freeze_layers: int=3
         ) -> None:
         super().__init__()
@@ -262,27 +253,9 @@ class MaTLPretrainedResnetVideo(nn.Module):
         self.task_outputs = task_outputs
         self.num_tasks = len(list(task_outputs.keys()))
         self.sigma = sigma
-        self.frames_per_clip = frames_per_clip
         self.device = device
         self.in_planes = 128
         
-        ########## Task Routing Layers ##########
-        self.layer3 = self.make_layer(block=TaskRoutingBlock, conv_builder=Convolution3D, out_planes=256, blocks=2, stride=2)
-        self.layer4 = self.make_layer(block=TaskRoutingBlock, conv_builder=Convolution3D, out_planes=512, blocks=2, stride=2)
-
-        # for m in self.modules():
-        #     if isinstance(m, nn.Conv3d):
-        #         nn.init.kaiming_normal_(m.weight, mode="fan_out", nonlinearity="relu")
-        #         if m.bias is not None:
-        #             nn.init.constant_(m.bias, 0)
-        #     elif isinstance(m, nn.BatchNorm3d):
-        #         nn.init.constant_(m.weight, 1)
-        #         nn.init.constant_(m.bias, 0)
-        #     elif isinstance(m, nn.Linear):
-        #         nn.init.normal_(m.weight, 0, 0.01)
-        #         nn.init.constant_(m.bias, 0)
-
-        ############### Pretrained Resnet ###############
         self.num_freeze_layers = num_freeze_layers
         self.dataset_pretrained_model_chooser = dataset_pretrained_model_chooser
 
@@ -294,14 +267,24 @@ class MaTLPretrainedResnetVideo(nn.Module):
                 self.freeze_layers()
 
         ############# Fully Connected Layers ############# 
+        self.model.layer3 = self.make_layer(block=TaskRoutingBlock, conv_builder=Convolution3D, out_planes=256, blocks=2, stride=2)
+        self.model.layer4 = self.make_layer(block=TaskRoutingBlock, conv_builder=Convolution3D, out_planes=512, blocks=2, stride=2)
+
         num_features = self.model.fc.in_features
         fc_layers_per_tasks = []
         for task_id, task_classes in task_outputs.items():
             fc_task_i = nn.Linear(num_features, task_classes)
             fc_layers_per_tasks.append([str(task_id), fc_task_i])        
-        self.fc = nn.ModuleDict(fc_layers_per_tasks)
+        self.model.fc = nn.ModuleDict(fc_layers_per_tasks)
 
         for m in self.modules():
+            if isinstance(m, nn.Conv3d):
+                nn.init.kaiming_normal_(m.weight, mode="fan_out", nonlinearity="relu")
+                if m.bias is not None:
+                    nn.init.constant_(m.bias, 0)
+            elif isinstance(m, nn.BatchNorm3d):
+                nn.init.constant_(m.weight, 1)
+                nn.init.constant_(m.bias, 0)
             if isinstance(m, nn.Linear):
                 nn.init.normal_(m.weight, 0, 0.01)
                 nn.init.constant_(m.bias, 0)
@@ -341,7 +324,7 @@ class MaTLPretrainedResnetVideo(nn.Module):
             )
             layers.append(block_i)
 
-        return TaskSequential(*layers)
+        return nn.Sequential(*layers)
     
     def freeze_layers(self):
         layers_to_freeze = [
@@ -360,122 +343,13 @@ class MaTLPretrainedResnetVideo(nn.Module):
         x, task = x
         x = self.model.stem(x)
         x = self.model.layer1(x)
-        #x = self.task_router1((x, task))
         x = self.model.layer2(x)
-        #x = self.task_router2((x, task))
-        x = self.layer3(x, task)
-        #x = self.task_router3((x, task))
-        x = self.layer4(x, task)
-        #x = self.task_router4((x, task))
+        x, task = self.model.layer3((x, task))
+        x, task = self.model.layer4((x, task))
         x = self.model.avgpool(x)
         x = x.flatten(1)
-        x = self.fc[str(task)](x)
+        x = self.model.fc[str(task)](x)
         x = (x, task)
         return x
+      
     
-#######################################################################################################################################################
-#######################################################################################################################################################
-
-# class MaTLPretrainedResnetVideo(nn.Module):
-#     def __init__(
-#             self,
-#             task_outputs: dict,
-#             sigma: float,
-#             device: torch.device,
-#             dataset_pretrained_model_chooser: str,
-#             pretrained_model_path: str,
-#             frames_per_clip: int=32,
-#             num_freeze_layers: int=3
-#         ) -> None:
-#         super().__init__()
-        
-#         self.task_outputs = task_outputs
-#         self.num_tasks = len(list(task_outputs.keys()))
-#         self.sigma = sigma
-#         self.frames_per_clip = frames_per_clip
-        
-#         self.device = device
-#         self.num_freeze_layers = num_freeze_layers
-#         self.dataset_pretrained_model_chooser = dataset_pretrained_model_chooser
-
-#         if "pretrained_Kinetics" in dataset_pretrained_model_chooser:
-#             if "r3d18" in dataset_pretrained_model_chooser:
-#                 weights = R3D_18_Weights.DEFAULT
-#                 self.model = r3d_18(weights=weights)
-#             elif "r2plus1d18" in dataset_pretrained_model_chooser:
-#                 weights = R2Plus1D_18_Weights.DEFAULT
-#                 self.model = r2plus1d_18(weights=weights)
-#             else:
-#                 print("Wrong input for dataset_pretrained_model_chooser")
-#                 sys.exit()
-#         elif "pretrained_UCF101" in dataset_pretrained_model_chooser:
-#             self.model = ResNet(
-#                 block=BasicBlock, 
-#                 conv_makers=[Convolution3D] * 4, 
-#                 layers=[2, 2, 2, 2], 
-#                 stem=BasicStem, 
-#                 num_classes=101
-#             )
-#             #self.model = generate_model(model_depth=18, num_classes=101)
-#             checkpoint = torch.load(pretrained_model_path, map_location=self.device)
-#             self.model.load_state_dict(checkpoint)
-#         elif "IsoGD" in dataset_pretrained_model_chooser:
-#             print("IsoGD pretrained model not available yet")
-#         else:
-#             print("Dataset not supported")
-#             sys.exit()
-        
-#         if "pretrained_Kinetics" in dataset_pretrained_model_chooser:
-#             if self.num_freeze_layers > 0:
-#                 self.freeze_layers()
-         
-#         #self.task_router1 = TaskRouter(num_tasks=self.num_tasks, num_channels=64, sigma=self.sigma, frames_per_clip=self.frames_per_clip, device=self.device)
-#         #self.task_router2 = TaskRouter(num_tasks=self.num_tasks, num_channels=128, sigma=self.sigma, frames_per_clip=self.frames_per_clip, device=self.device)
-#         self.task_router3 = TaskRouter(num_tasks=self.num_tasks, num_channels=256, sigma=self.sigma, frames_per_clip=self.frames_per_clip, device=self.device)
-#         self.task_router4 = TaskRouter(num_tasks=self.num_tasks, num_channels=512, sigma=self.sigma, frames_per_clip=self.frames_per_clip, device=self.device)
-         
-#         num_features = self.model.fc.in_features
-#         fc_layers_per_tasks = []
-#         for task_id, task_classes in task_outputs.items():
-#             fc_task_i = nn.Linear(num_features, task_classes)
-#             fc_layers_per_tasks.append([str(task_id), fc_task_i])        
-#         self.fc = nn.ModuleDict(fc_layers_per_tasks)
-
-#         for m in self.modules():
-#             if isinstance(m, nn.Linear):
-#                 nn.init.normal_(m.weight, 0, 0.01)
-#                 nn.init.constant_(m.bias, 0)
-        
-#     def freeze_layers(self):
-#         layers_to_freeze = [
-#             self.model.stem,
-#             self.model.layer1,
-#             self.model.layer2,
-#             self.model.layer3,
-#             self.model.layer4
-#         ]
-#         for layer in layers_to_freeze[:self.num_freeze_layers]:
-#             for param in layer.parameters():
-#                 param.requires_grad = False
-#         return None
-
-#     def forward(self, x: torch.Tensor) -> torch.Tensor:
-#         x, task = x
-#         x = self.model.stem(x)
-#         x = self.model.layer1(x)
-#         #x = self.task_router1((x, task))
-#         x = self.model.layer2(x)
-#         #x = self.task_router2((x, task))
-#         x = self.model.layer3(x)
-#         x = self.task_router3((x, task))
-#         x = self.model.layer4(x)
-#         x = self.task_router4((x, task))
-#         x = self.model.avgpool(x)
-#         x = x.flatten(1)
-#         x = self.fc[str(task)](x)
-#         x = (x, task)
-#         return x
-
-#######################################################################################################################################################
-###                       Many Task Learning with Task Routing Custom Implementation by Konstantinos Spathis                                ### end ### 
-#######################################################################################################################################################

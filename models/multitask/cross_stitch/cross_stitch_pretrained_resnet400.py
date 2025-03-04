@@ -77,6 +77,9 @@ class CrossStitchPretrainedResNet400(nn.Module):
             resnet_shortcut = 'B'
    
         task_specific_models = []
+        all_conv1, all_bn1, all_relu, all_maxpool = [], [], [], []
+        all_layer1, all_layer2, all_layer3, all_layer4 = [], [], [], []
+        all_avgpool, all_fc = [], []
         for task_id, task_classes in task_outputs.items():
             model_task = generate_resnets400(
                 model_depth=model_depth,
@@ -101,62 +104,85 @@ class CrossStitchPretrainedResNet400(nn.Module):
 
             task_specific_models.append(model_task) 
 
+            all_conv1.append(model_task.conv1)
+            all_bn1.append(model_task.bn1)
+            all_relu.append(model_task.relu)
+            all_maxpool.append(model_task.maxpool)
+
+            all_layer1.append(model_task.layer1)
+            all_layer2.append(model_task.layer2)
+            all_layer3.append(model_task.layer3)
+            all_layer4.append(model_task.layer4)
+
+            all_avgpool.append(model_task.avgpool)
+            all_fc.append(model_task.fc)
+
         conv1_layers_per_tasks = []
         for task_id, _ in task_outputs.items():
-            conv1_layers_per_tasks.append([str(task_id), task_specific_models[task_id].conv1])
+            # conv1_layers_per_tasks.append([str(task_id), task_specific_models[task_id].conv1])
+            conv1_layers_per_tasks.append([str(task_id), all_conv1[task_id]])
         self.conv1 = nn.ModuleDict(conv1_layers_per_tasks)
 
         bn1_layers_per_tasks = []
         for task_id, _ in task_outputs.items():
-            bn1_layers_per_tasks.append([str(task_id), task_specific_models[task_id].bn1])
+            # bn1_layers_per_tasks.append([str(task_id), task_specific_models[task_id].bn1])
+            bn1_layers_per_tasks.append([str(task_id), all_bn1[task_id]])
         self.bn1 = nn.ModuleDict(bn1_layers_per_tasks)
 
         relu_layers_per_tasks = []
         for task_id, _ in task_outputs.items():
-            relu_layers_per_tasks.append([str(task_id), task_specific_models[task_id].relu])
+            # relu_layers_per_tasks.append([str(task_id), task_specific_models[task_id].relu])
+            relu_layers_per_tasks.append([str(task_id), all_relu[task_id]])
         self.relu = nn.ModuleDict(relu_layers_per_tasks)
 
         maxpool_layers_per_tasks = []
         for task_id, _ in task_outputs.items():
-            maxpool_layers_per_tasks.append([str(task_id), task_specific_models[task_id].maxpool])
+            # maxpool_layers_per_tasks.append([str(task_id), task_specific_models[task_id].maxpool])
+            maxpool_layers_per_tasks.append([str(task_id), all_maxpool[task_id]])
         self.maxpool = nn.ModuleDict(maxpool_layers_per_tasks)
 
         layer_1_per_tasks = []
         for task_id, _ in task_outputs.items():
-            layer_1_per_tasks.append([str(task_id), task_specific_models[task_id].layer1])
+            # layer_1_per_tasks.append([str(task_id), task_specific_models[task_id].layer1])
+            layer_1_per_tasks.append([str(task_id), all_layer1[task_id]])
         self.layer1 = nn.ModuleDict(layer_1_per_tasks)
 
         self.cross_stich_1 = CrossStitchUnit(self.num_tasks, 64, alpha_same, alpha_diff)
 
         layer_2_per_tasks = []
         for task_id, _ in task_outputs.items():
-            layer_2_per_tasks.append([str(task_id), task_specific_models[task_id].layer2])
+            # layer_2_per_tasks.append([str(task_id), task_specific_models[task_id].layer2])
+            layer_2_per_tasks.append([str(task_id), all_layer2[task_id]])
         self.layer2 = nn.ModuleDict(layer_2_per_tasks)
         
         self.cross_stich_2 = CrossStitchUnit(self.num_tasks, 128, alpha_same, alpha_diff)
 
         layer_3_per_tasks = []
         for task_id, _ in task_outputs.items():
-            layer_3_per_tasks.append([str(task_id), task_specific_models[task_id].layer3])
+            # layer_3_per_tasks.append([str(task_id), task_specific_models[task_id].layer3])
+            layer_3_per_tasks.append([str(task_id), all_layer3[task_id]])
         self.layer3 = nn.ModuleDict(layer_3_per_tasks)
 
         self.cross_stich_3 = CrossStitchUnit(self.num_tasks, 256, alpha_same, alpha_diff)
 
         layer_4_per_tasks = []
         for task_id, _ in task_outputs.items():
-            layer_4_per_tasks.append([str(task_id), task_specific_models[task_id].layer4])
+            # layer_4_per_tasks.append([str(task_id), task_specific_models[task_id].layer4])
+            layer_4_per_tasks.append([str(task_id), all_layer4[task_id]])
         self.layer4 = nn.ModuleDict(layer_4_per_tasks)
 
         self.cross_stich_4 = CrossStitchUnit(self.num_tasks, 512, alpha_same, alpha_diff)
 
         avgpool_per_tasks = []
         for task_id, _ in task_outputs.items():
-            avgpool_per_tasks.append([str(task_id), task_specific_models[task_id].avgpool])
+            # avgpool_per_tasks.append([str(task_id), task_specific_models[task_id].avgpool])
+            avgpool_per_tasks.append([str(task_id), all_avgpool[task_id]])
         self.avgpool = nn.ModuleDict(avgpool_per_tasks)
 
         fc_layers_per_tasks = []
         for task_id, task_classes in task_outputs.items():
-            fc_layers_per_tasks.append([str(task_id), task_specific_models[task_id].fc])        
+            # fc_layers_per_tasks.append([str(task_id), task_specific_models[task_id].fc]) 
+            fc_layers_per_tasks.append([str(task_id), all_fc[task_id]])        
         self.fc = nn.ModuleDict(fc_layers_per_tasks)
 
         for m in self.modules():
@@ -164,7 +190,7 @@ class CrossStitchPretrainedResNet400(nn.Module):
                 nn.init.normal_(m.weight, 0, 0.01)
                 nn.init.constant_(m.bias, 0)
         
-        #self.print_grad_status() 
+        self.print_grad_status() 
 
     def freeze_layers(self, model):
         # Freeze all layers before the ft_begin_index
@@ -181,7 +207,7 @@ class CrossStitchPretrainedResNet400(nn.Module):
 
     def print_grad_status(self):
         print("\nLayer-wise grad status:")
-        for name, param in self.model.named_parameters():
+        for name, param in self.named_parameters():
             print(f"{name}: requires_grad={param.requires_grad}")
 
     def forward(self, inputs):

@@ -7,19 +7,21 @@ from functools import partial
 from collections import OrderedDict 
 import sys
 
-from models.baseline.basic_resnet400 import generate_resnets400, conv3x3x3, downsample_basic_block, BasicBlock
+from models.baseline.basic_resnet400 import generate_resnets400, downsample_basic_block, BasicBlock
 
 
-class PreTrainedResNetVideoFL3(nn.Module):
+class PreTrainedResNetVideo400FL3(nn.Module):
     def __init__(
             self, 
             num_classes, 
             model_depth,
             pretrained_model_path,
             num_freeze_layers=3,
-            device='cpu'
+            device='cpu',
+            sample_size=112, 
+            sample_duration=32
         ):
-        super(PreTrainedResNetVideoFL3, self).__init__()
+        super(PreTrainedResNetVideo400FL3, self).__init__()
         
         self.num_classes = num_classes
         self.num_freeze_layers = num_freeze_layers
@@ -84,6 +86,11 @@ class PreTrainedResNetVideoFL3(nn.Module):
         self.model.layer3 = self._make_layer(BasicBlock, 256, layer_3, resnet_shortcut, stride=2)
         self.model.layer4 = self._make_layer(BasicBlock, 512, layer_4, resnet_shortcut, stride=2)
         
+        last_duration = int(math.ceil(sample_duration / 16))
+        last_size = int(math.ceil(sample_size / 32))
+        
+        self.model.avgpool = nn.AvgPool3d((last_duration, last_size, last_size), stride=1)
+
         for m in self.modules():
             if isinstance(m, nn.Linear):
                 nn.init.normal_(m.weight, 0, 0.01)
@@ -224,7 +231,7 @@ if __name__ == "__main__":
         device = torch.device("cpu")
         print("GPU not available, CPU used")
     #model = PreTrainedResNetVideo700(num_classes=700, model_depth=18, pretrained_model_path="/gpu-data/pretrained_models/r3d18_K_200ep.pth", num_freeze_layers=3, device=device)
-    model = PreTrainedResNetVideoFL3(num_classes=101, model_depth=18, pretrained_model_path="/gpu-data/pretrained_models/resnet-18-kinetics.pth", num_freeze_layers=3, device=device)
+    model = PreTrainedResNetVideo400FL3(num_classes=101, model_depth=18, pretrained_model_path="/gpu-data/pretrained_models/resnet-18-kinetics.pth", num_freeze_layers=3, device=device)
     #print(model)
     x = torch.randn(1, 3, 32, 112, 112)
     y = model(x)
